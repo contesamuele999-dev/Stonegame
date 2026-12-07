@@ -169,5 +169,6 @@
     loadStory, saveStory,
     chatList, chatSend, chatDelete, userId: () => (ses && ses.user ? ses.user.id : null),
     levelOf, xpFor, titleOf,
+    BASE, KEY, // per net.js (Realtime)
   };
 })();

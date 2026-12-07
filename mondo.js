@@ -793,6 +793,9 @@
   const SUS_LANTERN = { '5,7': 'shuaa', '10,7': 'tinn', '14,7': 'paaa' };
   // l'ordine dei gridi: sempre lo stesso per lo stesso viaggio
   const susSeq = s => { const w = ['shuaa', 'tinn', 'paaa']; let h = 7; for (const c of String(s.id || s.name || 'x')) h = (h * 31 + c.charCodeAt(0)) | 0; h = Math.abs(h); return [w.splice(h % 3, 1)[0], w.splice((h >> 3) % 2, 1)[0], w[0]]; };
+  const shout = k => `«${SUS_WORD[k][1].replace('…', '!').toUpperCase()}»`;
+  const SIDE = { shuaa: 'a sinistra', tinn: 'al centro', paaa: 'a destra' };
+  const LANTERNE = 'Ogni lanterna grida in un modo diverso: a sinistra «SHUAAA!», al centro «IIII!», a destra «PAAA!».';
   let susProg = [];
   const SPIRITO = { name: 'Spirito di Liming Yue', face: 'liming' };
   async function susCall(W) {
@@ -800,6 +803,8 @@
     await W.say('Dal buio, oltre il masso, lo spirito grida:');
     for (const k of seq) { W.whisper(SUS_WORD[k][0], SUS_WORD[k][1].toUpperCase().replace('…', '!'), [9, 2], { vol: 1 }); await W.sleep(1150); }
     await W.sleep(300);
+    // l'ordine anche scritto: senza audio o senza cuffie l'enigma deve restare risolvibile
+    await W.say(`Prima ${shout(seq[0])}, poi ${shout(seq[1])}, infine ${shout(seq[2])}.`);
   }
   maps.sussurri = {
     name: 'Grotta dei Sussurri', dark: true, music: 'grotta', edge: '#',
@@ -843,8 +848,8 @@
         if (W.flag('sussurri:porta')) return W.say(`La lanterna risponde: «${SUS_WORD[k][1].replace('…', '!').toUpperCase()}» L'eco rimbalza ovunque.`);
         susProg.push(k);
         const seq = susSeq(s), okSoFar = susProg.every((w, i) => w === seq[i]);
-        if (!okSoFar) { susProg = []; await W.sleep(250); await W.sample('bum', { echo: true }); return W.say('Dall\'altra parte del masso: «BUM!». Lo spirito sbuffa. Si ricomincia da capo.'); }
-        if (susProg.length < seq.length) return W.say(`La lanterna grida: «${SUS_WORD[k][1].replace('…', '!').toUpperCase()}» Lo spirito, oltre il masso, ascolta…`);
+        if (!okSoFar) { susProg = []; await W.sleep(250); await W.sample('bum', { echo: true }); return W.say([`La lanterna ${SIDE[k]} grida ${shout(k)}, ma non era il suo turno.`, 'Dall\'altra parte del masso: «BUM!». Lo spirito sbuffa. Si ricomincia da capo.', `L'ordine dello spirito: ${seq.map(shout).join(', poi ')}.`]); }
+        if (susProg.length < seq.length) return W.say(`La lanterna grida ${shout(k)} Giusto! Lo spirito, oltre il masso, ascolta… (${susProg.length} di 3)`);
         susProg = [];
         W.set('sussurri:porta');
         await W.sleep(300);
@@ -854,13 +859,13 @@
         return W.say(['Lo spirito ha riconosciuto le sue grida! Il masso rotola via con un gran fracasso.', 'Dalla sala in fondo arriva un «Shuaaa» molto soddisfatto.']);
       };
       // il masso: lo spirito ripete i suoi gridi
-      if ((x === 9 || x === 10) && y === 5 && !s.flags['sussurri:porta']) return async W => { susProg = []; await susCall(W); return W.say('Forse le lanterne di pietra possono rispondergli. Nello stesso ordine.'); };
+      if ((x === 9 || x === 10) && y === 5 && !s.flags['sussurri:porta']) return async W => { susProg = []; await susCall(W); return W.say([LANTERNE, 'Colpiscile nello stesso ordine dello spirito. Se lo dimentichi, torna al masso: lo ripete.']); };
       return null;
     },
     trig: [{ x: 9, y: 9, w: 2, if: s => !s.flags['sussurri:porta'] && !s.flags['sussurri:eco'], run: async W => {
       W.set('sussurri:eco');
       await susCall(W);
-      await W.say(['Tre gridi, uno dopo l\'altro. Poi silenzio.', 'Davanti a te ci sono tre lanterne di pietra con un ventaglio inciso. E un masso che blocca il passaggio.']);
+      await W.say(['Tre gridi, uno dopo l\'altro. Poi silenzio.', 'Davanti a te ci sono tre lanterne di pietra con un ventaglio inciso. E un masso che blocca il passaggio.', LANTERNE, 'Colpiscile nello stesso ordine dei gridi. Per riascoltarli, esamina il masso.']);
     } }],
     items: [
       { x: 2, y: 15, money: 50, text: 'Per terra c\'è un paio di mutande a pois! Le metti via con discrezione: sono degli allievi del Maestro.' },

@@ -1,22 +1,19 @@
 /* STONE TEMPLE TAO — partite online tra due telefoni
- * Collegamento diretto (WebRTC) tramite PeerJS: chi crea la partita riceve un codice,
- * l'altro lo inserisce. Il server gratuito di PeerJS serve solo a far "incontrare" i due telefoni.
+ * Passa per Supabase Realtime (WebSocket, canale "broadcast" + presenza): chi crea la partita riceve
+ * un codice, l'altro lo inserisce. Niente collegamento diretto tra telefoni, quindi funziona su
+ * qualsiasi rete (dati mobili, wifi di casa, wifi diversi). Nessuna libreria: protocollo Phoenix a mano.
  *
  * API: Net.available() · Net.host(onEvent) → Promise<codice> · Net.join(codice, onEvent) → Promise
- *      Net.send(msg) · Net.close() · Net.role · Net.code
+ *      Net.rejoin() · Net.send(msg) · Net.close() · Net.role · Net.code · Net.connected()
  * onEvent({type: 'connected'|'data'|'disconnected'|'error', data, message})
  */
 (function () {
   'use strict';
-  const PREFIX = 'stonetempletao-';
   const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // niente 0/O e 1/I per non confondersi
-  let peer = null, conn = null, handler = null;
-
-  // Per i test locali si può puntare a un altro server: window.STT_PEER_CONFIG = {host, port, path, secure}
-  const cfg = () => Object.assign({ debug: 0 }, window.STT_PEER_CONFIG || {});
+  let ws = null, handler = null, joined = false, other = 0, ref = 0, hb = null, retry = null, waiters = [];
 
   function available() {
-    return typeof window.Peer === 'function' && typeof window.RTCPeerConnection === 'function' && window.top === window;
+    return typeof window.WebSocket === 'function' && !!window.Cloud && window.top === window;
   }
 
   function newCode() {
@@ -25,95 +22,105 @@
     return c;
   }
 
-  function emit(e) { if (handler) handler(e); }
+  const emit = e => { if (handler) handler(e); };
+  const topic = () => 'realtime:stt-' + Net.code;
+  const otherKey = () => (Net.role === 'host' ? 'guest' : 'host');
+  const push = (event, payload) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ topic: event === 'heartbeat' ? 'phoenix' : topic(), event, payload, ref: String(++ref), join_ref: '1' })); };
 
-  function wire(c) {
-    if (conn && conn !== c) { try { conn.close(); } catch (e) { /* già chiusa */ } }
-    conn = c;
-    c.on('open', () => emit({ type: 'connected' }));
-    c.on('data', d => { if (c === conn) emit({ type: 'data', data: d }); });
-    c.on('close', () => { if (c === conn) emit({ type: 'disconnected' }); });
-    c.on('error', err => emit({ type: 'error', message: String(err && err.type || err) }));
+  // l'altro giocatore entra/esce dal canale (più "metas" se si è ricollegato prima che sparisse il vecchio)
+  function setOther(n) {
+    const was = other > 0;
+    other = Math.max(0, n);
+    if (!was && other > 0) { emit({ type: 'connected' }); waiters.splice(0).forEach(f => f()); }
+    if (was && other === 0) emit({ type: 'disconnected' });
   }
+  const metas = o => (o && o[otherKey()] && o[otherKey()].metas ? o[otherKey()].metas.length : 0);
 
-  function errText(err) {
-    const t = err && err.type;
-    if (t === 'peer-unavailable') return 'Nessuna partita con questo codice. Controlla il codice e che l\'altro telefono sia ancora in attesa.';
-    if (t === 'network' || t === 'server-error' || t === 'socket-error') return 'Connessione al server di gioco non riuscita. Controlla internet e riprova.';
-    if (t === 'browser-incompatible') return 'Questo browser non supporta il gioco online.';
-    return 'Connessione non riuscita. Riprova tra poco.';
-  }
-
-  function openPeer(id) {
+  // apre il WebSocket ed entra nel canale della partita; si ricollega da solo se cade
+  function open() {
     return new Promise((resolve, reject) => {
-      const p = id ? new window.Peer(id, cfg()) : new window.Peer(cfg());
-      const t = setTimeout(() => { reject({ type: 'network' }); try { p.destroy(); } catch (e) { /* niente */ } }, 12000);
-      p.on('open', () => { clearTimeout(t); resolve(p); });
-      p.on('error', err => { clearTimeout(t); reject(err); });
+      const key = window.Cloud.KEY;
+      const s = new WebSocket(window.Cloud.BASE.replace(/^http/, 'ws') + '/realtime/v1/websocket?vsn=1.0.0&apikey=' + key);
+      ws = s; joined = false;
+      const t = setTimeout(() => { reject(new Error('Connessione al server di gioco non riuscita. Controlla internet e riprova.')); try { s.close(); } catch (e) { /* niente */ } }, 10000);
+      s.onopen = () => {
+        push('phx_join', { config: { broadcast: { ack: false, self: false }, presence: { key: Net.role }, private: false }, access_token: key });
+        clearInterval(hb); hb = setInterval(() => push('heartbeat', {}), 25000);
+      };
+      s.onmessage = ev => {
+        if (s !== ws) return;
+        let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+        if (m.event === 'phx_reply' && !joined && m.topic === topic()) {
+          if (m.payload && m.payload.status === 'ok') { joined = true; clearTimeout(t); push('presence', { type: 'presence', event: 'track', payload: { r: Net.role } }); resolve(); }
+          else { clearTimeout(t); reject(new Error('Connessione al server di gioco non riuscita. Riprova tra poco.')); }
+        } else if (m.event === 'presence_state') setOther(metas(m.payload));
+        else if (m.event === 'presence_diff') setOther(other + metas(m.payload.joins) - metas(m.payload.leaves));
+        else if (m.event === 'broadcast' && m.payload && m.payload.event === 'm') emit({ type: 'data', data: m.payload.payload });
+      };
+      s.onclose = () => {
+        if (s !== ws) return;
+        clearTimeout(t); clearInterval(hb); joined = false;
+        setOther(0);
+        // ponytail: riprova ogni 3 s per sempre finché la partita è aperta; basta Net.close() per smettere
+        retry = setTimeout(() => { if (ws === s) open().catch(() => { /* riprova da onclose */ }); }, 3000);
+      };
+    });
+  }
+
+  // aspetta che ci sia l'altro giocatore nel canale
+  function waitOther(ms, msg) {
+    if (other > 0) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const done = () => { clearTimeout(t); resolve(); };
+      const t = setTimeout(() => { waiters = waiters.filter(f => f !== done); reject(new Error(msg)); }, ms);
+      waiters.push(done);
     });
   }
 
   // Crea una partita: resta in attesa che l'altro entri con il codice.
+  // ponytail: nessun controllo che il codice sia libero (32^5 = 33 milioni di codici)
   async function host(onEvent) {
     close();
     handler = onEvent;
-    for (let tries = 0; tries < 4; tries++) {
-      const code = newCode();
-      try {
-        peer = await openPeer(PREFIX + code);
-      } catch (err) {
-        if (err && err.type === 'unavailable-id') continue; // codice già in uso: ne prendo un altro
-        throw new Error(errText(err));
-      }
-      Net.role = 'host'; Net.code = code;
-      peer.on('connection', c => wire(c)); // anche le riconnessioni arrivano qui
-      peer.on('error', err => { if (err && err.type !== 'peer-unavailable') emit({ type: 'error', message: errText(err) }); });
-      peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) { /* niente */ } });
-      return code;
-    }
-    throw new Error('Non riesco a creare la partita. Riprova.');
+    Net.role = 'host'; Net.code = newCode();
+    try { await open(); } catch (err) { close(); throw err; }
+    return Net.code;
   }
 
   // Entra in una partita con il codice.
   async function join(code, onEvent) {
     close();
-    handler = onEvent;
     code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length !== 5) throw new Error('Il codice ha 5 caratteri.');
-    try { peer = await openPeer(null); } catch (err) { throw new Error(errText(err)); }
+    handler = onEvent;
     Net.role = 'guest'; Net.code = code;
-    await connectTo(code);
-  }
-
-  function connectTo(code) {
-    return new Promise((resolve, reject) => {
-      let done = false;
-      const onErr = err => { if (!done) { done = true; reject(new Error(errText(err))); } };
-      peer.once('error', onErr);
-      const c = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' });
-      const t = setTimeout(() => onErr({ type: 'peer-unavailable' }), 12000);
-      c.on('open', () => { if (done) return; done = true; clearTimeout(t); peer.off('error', onErr); wire(c); emit({ type: 'connected' }); resolve(); });
-    });
+    try {
+      await open();
+      await waitOther(8000, 'Nessuna partita con questo codice. Controlla il codice e che l\'altro telefono sia ancora in attesa.');
+    } catch (err) { close(); throw err; }
   }
 
   // Il giocatore che si è unito riprova a collegarsi dopo una disconnessione.
   async function rejoin() {
-    if (Net.role !== 'guest' || !peer) throw new Error('Nessuna partita da ricollegare.');
-    if (peer.disconnected) { try { peer.reconnect(); } catch (e) { /* niente */ } }
-    await connectTo(Net.code);
+    if (Net.role !== 'guest') throw new Error('Nessuna partita da ricollegare.');
+    if (!ws || ws.readyState > 1) { clearTimeout(retry); await open(); }
+    await waitOther(10000, 'L\'altro telefono non risponde.');
   }
 
   function send(msg) {
-    if (conn && conn.open) { conn.send(msg); return true; }
-    return false;
+    if (!joined || !other) return false;
+    push('broadcast', { type: 'broadcast', event: 'm', payload: msg });
+    return true;
   }
 
   function close() {
-    try { if (conn) conn.close(); } catch (e) { /* niente */ }
-    try { if (peer) peer.destroy(); } catch (e) { /* niente */ }
-    conn = null; peer = null; handler = null; Net.role = null; Net.code = null;
+    const s = ws;
+    ws = null; joined = false; other = 0; handler = null; waiters = [];
+    clearInterval(hb); clearTimeout(retry);
+    try { if (s) s.close(); } catch (e) { /* niente */ }
+    Net.role = null; Net.code = null;
   }
 
-  const Net = { available, host, join, rejoin, send, close, role: null, code: null, connected: () => !!(conn && conn.open) };
+  const Net = { available, host, join, rejoin, send, close, role: null, code: null, connected: () => joined && other > 0 };
   window.Net = Net;
 })();

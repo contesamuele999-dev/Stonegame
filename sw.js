@@ -1,5 +1,5 @@
 /* Service worker: salva il gioco sul telefono per aprirlo anche senza internet. */
-const CACHE = 'stonetao-v51';
+const CACHE = 'stonetao-v52';
 const FILES = [
   "./",
   "index.html",
@@ -15,7 +15,6 @@ const FILES = [
   "voce.js",
   "net.js",
   "vendor/three.min.js",
-  "vendor/peerjs.min.js",
   "manifest.webmanifest",
   "img/adriano.jpg",
   "img/alessandro.jpg",

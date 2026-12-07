@@ -5,7 +5,7 @@ Gioco di carte digitale per la palestra **Stone Temple Tao**, giocabile dal tele
 - **Contro il computer**, con tre livelli di difficoltà: facile, normale e difficile.
 - **Torneo**: 5 incontri contro squadre sempre più forti, fino al Tempio dei Maestri.
 - **In 2 giocatori sullo stesso telefono**, passandoselo a ogni turno.
-- **Online su due telefoni**: chi crea la partita riceve un codice di 5 caratteri, l'altro lo inserisce. I telefoni si collegano direttamente (WebRTC con PeerJS), senza account.
+- **Online su due telefoni**: chi crea la partita riceve un codice di 5 caratteri, l'altro lo inserisce. La partita passa per Supabase Realtime (lo stesso server di account e classifica), senza account, su qualsiasi rete.
 - **Tutorial** guidato dal Maestro Samuele per la prima partita.
 - **Carte da sbloccare**: si parte con 10 carte, ogni vittoria ne sblocca una (o tutte subito dalle impostazioni).
 - **Classifica** di giocatori e carte, salvata sul telefono (comprese le partite online).
@@ -388,7 +388,7 @@ La classifica è salvata su ogni telefono. Per una classifica unica della palest
 
 ### Partite online
 
-Il collegamento usa il server pubblico gratuito di PeerJS solo per far "incontrare" i due telefoni; poi la partita viaggia direttamente fra loro. Su alcune reti molto chiuse (certe reti aziendali o scolastiche) il collegamento diretto può non riuscire: in quel caso basta usare i dati mobili. Entrambi i telefoni calcolano la partita con lo stesso seme casuale e si scambiano solo le mosse, quindi restano sempre allineati.
+Il collegamento passa per Supabase Realtime (WebSocket, canale broadcast con presenza): niente collegamento diretto tra telefoni, quindi funziona anche tra dati mobili e wifi diversi; se la connessione cade, il telefono si ricollega da solo. Entrambi i telefoni calcolano la partita con lo stesso seme casuale e si scambiano solo le mosse, quindi restano sempre allineati.
 
 ## File
 
@@ -401,8 +401,7 @@ Il collegamento usa il server pubblico gratuito di PeerJS solo per far "incontra
 | `audio.js` | effetti sonori, musica e vibrazione (Web Audio); suona anche le grida registrate di Liming Yue |
 | `voce.js` | ascolta il microfono e riconosce «Shuaaa», «Iiii» e «Paaa» (Onomotopia Disastrosa) |
 | `audio/liming/` | le grida originali del Maestro Liming Yue (tagliate dal LimingPack) e il remix `remix.mp3`, musica della sfida nella Grotta dei Sussurri |
-| `net.js` | partite online tra due telefoni (PeerJS) |
-| `vendor/peerjs.min.js` | PeerJS 1.5.4, collegamento diretto tra telefoni |
+| `net.js` | partite online tra due telefoni (Supabase Realtime) |
 | `sw.js`, `manifest.webmanifest` | app installabile e funzionamento offline |
 | `vendor/three.min.js` | Three.js r128 (grafica 3D), incluso così il gioco funziona anche offline |
 | `img/` | carte originali ridimensionate (le teste 3D prendono il volto da qui, con le posizioni in `FACE` dentro `arena3d.js`); `img/volti/` i ritagli per le miniature |
