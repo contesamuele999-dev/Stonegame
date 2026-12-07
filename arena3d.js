@@ -644,6 +644,7 @@
       ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
       root = new T.Group(); scene.add(root);
+      try { post = makePost(); } catch (e) { post = null; }
       window.addEventListener('resize', resize);
       ready = true;
       return true;
@@ -667,12 +668,102 @@
     camLook = new T.Vector3(0.05, 1.0, -0.4);
     camera.position.copy(camBase); camera.lookAt(camLook);
     camera.updateProjectionMatrix();
+    if (post) post.size();
+  }
+
+  // ------------------------------------------------------------ post-produzione
+  // Bagliore (bloom) solo sugli effetti: si ridisegnano a un quarto di risoluzione soltanto le cose in
+  // fusione additiva (scintille, aure, onde d'urto, fulmini), si sfocano e si sommano alla scena.
+  // Sopra: vignettatura, un po' di contrasto e, sui colpi, aberrazione cromatica e sfocatura radiale.
+  // Se qualcosa non va (telefoni vecchi) si torna al disegno diretto.
+  let post = null, impact = 0, hitStop = 0, zoomKick = 0;
+  function makePost() {
+    const quad = new T.Mesh(new T.PlaneGeometry(2, 2));
+    const pScene = new T.Scene(); pScene.add(quad);
+    const pCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const vs = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+    const mat = (fs, uniforms) => new T.ShaderMaterial({ vertexShader: vs, fragmentShader: fs, uniforms, depthTest: false, depthWrite: false });
+    const opt = { minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat };
+    const RT = renderer.capabilities.isWebGL2 && T.WebGLMultisampleRenderTarget ? T.WebGLMultisampleRenderTarget : T.WebGLRenderTarget;
+    const main = new RT(4, 4, opt);
+    const glowA = new T.WebGLRenderTarget(4, 4, Object.assign({ depthBuffer: true }, opt));
+    const glowB = new T.WebGLRenderTarget(4, 4, Object.assign({ depthBuffer: false }, opt));
+    const blur = mat(`uniform sampler2D t; uniform vec2 dir; varying vec2 vUv;
+      void main(){ vec3 c = texture2D(t, vUv).rgb * 0.227;
+        c += (texture2D(t, vUv + dir * 1.385).rgb + texture2D(t, vUv - dir * 1.385).rgb) * 0.316;
+        c += (texture2D(t, vUv + dir * 3.231).rgb + texture2D(t, vUv - dir * 3.231).rgb) * 0.07;
+        gl_FragColor = vec4(c, 1.0); }`, { t: { value: null }, dir: { value: new T.Vector2() } });
+    const comp = mat(`uniform sampler2D tScene, tGlow; uniform float uImpact, uGlow; varying vec2 vUv;
+      void main(){
+        vec2 d = vUv - 0.5;
+        float ca = uImpact * 0.014;
+        vec3 c = vec3(texture2D(tScene, vUv + d * ca).r, texture2D(tScene, vUv).g, texture2D(tScene, vUv - d * ca).b);
+        if (uImpact > 0.02) {
+          for (int i = 1; i < 6; i++) c += texture2D(tScene, 0.5 + d * (1.0 - float(i) * 0.011 * uImpact)).rgb;
+          c /= 6.0;
+        }
+        c += texture2D(tGlow, vUv).rgb * uGlow;
+        float l = dot(c, vec3(0.299, 0.587, 0.114));
+        c = mix(vec3(l), c, 1.12);
+        c = (c - 0.5) * 1.06 + 0.5;
+        c *= 1.0 - smoothstep(0.42, 0.95, length(d * vec2(1.0, 1.2))) * 0.5;
+        gl_FragColor = vec4(c, 1.0); }`, { tScene: { value: main.texture }, tGlow: { value: glowA.texture }, uImpact: { value: 0 }, uGlow: { value: 0.95 } });
+    const pass = (m, target) => { quad.material = m; renderer.setRenderTarget(target); renderer.render(pScene, pCam); };
+    const glowing = o => (o.isMesh || o.isSprite || o.isLine) && o.material && (o.material.blending === T.AdditiveBlending || o.isLine);
+    // il resto della scena diventa nero (non sparisce): così corpi e pavimento coprono gli effetti alle loro spalle
+    const dark = new T.MeshBasicMaterial({ color: '#000000' }), darkSkin = new T.MeshBasicMaterial({ color: '#000000', skinning: true });
+    const hidden = [], swapped = [], v = new T.Vector2(), black = new T.Color('#000000');
+    let gw = 1, gh = 1;
+    return {
+      size() {
+        renderer.getDrawingBufferSize(v);
+        main.setSize(v.x, v.y);
+        gw = Math.max(1, v.x >> 2); gh = Math.max(1, v.y >> 2);
+        glowA.setSize(gw, gh); glowB.setSize(gw, gh);
+      },
+      render() {
+        renderer.setRenderTarget(main); renderer.render(scene, camera);
+        // solo gli effetti, su nero, senza ricalcolare le ombre
+        scene.traverseVisible(o => {
+          if (glowing(o)) return;
+          if (o.isSprite) hidden.push(o);
+          else if (o.isMesh && !(o.material && o.material.transparent)) swapped.push(o, o.material);
+          else if (o.isMesh) hidden.push(o);
+        });
+        hidden.forEach(o => { o.visible = false; });
+        for (let i = 0; i < swapped.length; i += 2) swapped[i].material = swapped[i].isSkinnedMesh ? darkSkin : dark;
+        const bg = scene.background, sm = renderer.shadowMap.autoUpdate;
+        scene.background = black; renderer.shadowMap.autoUpdate = false;
+        renderer.setRenderTarget(glowA); renderer.render(scene, camera);
+        scene.background = bg; renderer.shadowMap.autoUpdate = sm;
+        while (hidden.length) hidden.pop().visible = true;
+        while (swapped.length) { const m = swapped.pop(); swapped.pop().material = m; }
+        for (const r of [1, 2]) {
+          blur.uniforms.t.value = glowA.texture; blur.uniforms.dir.value.set(r / gw, 0); pass(blur, glowB);
+          blur.uniforms.t.value = glowB.texture; blur.uniforms.dir.value.set(0, r / gh); pass(blur, glowA);
+        }
+        comp.uniforms.uImpact.value = impact;
+        pass(comp, null);
+      },
+    };
+  }
+  // colpo andato a segno: fermo immagine di un attimo, aberrazione e zoom di camera in proporzione alla forza
+  function hitFx(power) {
+    if (skipping) return;
+    hitStop = Math.max(hitStop, 0.04 + power * 0.08);
+    impact = Math.max(impact, power);
+    zoomKick = Math.max(zoomKick, power * 0.07);
   }
 
   function loop() {
     if (!running) return;
     requestAnimationFrame(loop);
-    let dt = Math.min(0.05, clock.getDelta()) * speed * (skipping ? 12 : 1);
+    const raw = Math.min(0.05, clock.getDelta());
+    let dt = raw * speed * (skipping ? 12 : 1);
+    if (hitStop > 0) { hitStop -= raw; dt *= 0.04; }
+    impact = Math.max(0, impact - raw * 3.5);
+    zoomKick = Math.max(0, zoomKick - raw * 0.35);
+    if (Math.abs(camera.zoom - 1 - zoomKick) > 0.0005) { camera.zoom = 1 + zoomKick; camera.updateProjectionMatrix(); }
     for (let i = tweens.length - 1; i >= 0; i--) {
       const tw = tweens[i];
       tw.t += dt;
@@ -698,6 +789,9 @@
       shakeT -= dt;
       camera.position.set(camBase.x + (Math.random() - .5) * shakeAmp, camBase.y + (Math.random() - .5) * shakeAmp, camBase.z);
     } else if (camBase) camera.position.copy(camBase);
+    if (post) {
+      try { post.render(); return; } catch (e) { post = null; renderer.setRenderTarget(null); }
+    }
     renderer.render(scene, camera);
   }
 
@@ -1179,6 +1273,24 @@
     ring(new T.Vector3(p.x, 0.03, p.z), color, 1.4, 0.8, true);
     return tween(dur, t => { light.intensity = 2.2 * Math.sin(t * Math.PI); }, ease.lin).then(() => { updaters.splice(updaters.indexOf(u), 1); root.remove(light); });
   }
+  // scintilla d'impatto stile anime: stella a raggi che si apre e svanisce in un lampo
+  function starTex() {
+    return texCache.star || (texCache.star = canvasTex(256, 256, (x, w) => {
+      const c = w / 2;
+      const g = x.createRadialGradient(c, c, 0, c, c, c); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.18, 'rgba(255,255,255,.85)'); g.addColorStop(0.45, 'rgba(255,255,255,0)');
+      x.fillStyle = g; x.fillRect(0, 0, w, w);
+      x.fillStyle = '#ffffff';
+      for (let i = 0; i < 12; i++) {
+        const a = i / 12 * Math.PI * 2 + (i % 2) * 0.12, r = i % 2 ? c * 0.62 : c * 0.98;
+        x.beginPath(); x.moveTo(c + Math.cos(a - 0.09) * c * 0.12, c + Math.sin(a - 0.09) * c * 0.12); x.lineTo(c + Math.cos(a) * r, c + Math.sin(a) * r); x.lineTo(c + Math.cos(a + 0.09) * c * 0.12, c + Math.sin(a + 0.09) * c * 0.12); x.fill();
+      }
+    }));
+  }
+  function impactStar(pos, color, size) {
+    const s = new T.Sprite(new T.SpriteMaterial({ map: starTex(), color, transparent: true, blending: T.AdditiveBlending, depthWrite: false, depthTest: false }));
+    s.position.copy(pos); s.material.rotation = Math.random() * Math.PI; s.renderOrder = 5; root.add(s);
+    return tween(0.22, t => { s.scale.setScalar(size * (0.3 + t)); s.material.opacity = 1 - t * t; }, ease.out).then(() => root.remove(s));
+  }
   function numberPop(ch, text, color, size) { return pop(headPos(ch).add(new T.Vector3(0, 0.35, 0)), textTex(text, color), size || 0.5, 1.1, 0.7); }
 
   // mini lottatori (Dominio dell'Infante)
@@ -1445,6 +1557,7 @@
   // colpo intermedio di una combinazione: il bersaglio para e torna in guardia
   function parried(ch, color) {
     sfx('hit', 6); buzz(8);
+    hitFx(0.15); impactStar(chestPos(ch).add(fwd(ch).multiplyScalar(0.3)), color || '#ffffff', 0.45);
     block(ch, color).then(() => toPose(ch, 'guard', 0.12)).then(() => { if (!ch.down) ch.idle = true; });
   }
   async function evade(ch) {
@@ -1489,7 +1602,12 @@
       pr.push(numberPop(ch, 'IMMUNE', '#6fb3e6', 0.3));
     }
     if (out.dmg) {
-      burst(chestPos(ch), color || '#ffb347', 14, 3.2);
+      const big = out.dmg >= 45;
+      hitFx(Math.min(1, 0.35 + out.dmg / 90));
+      impactStar(chestPos(ch), color || '#ffb347', big ? 1.6 : 1.05);
+      impactStar(chestPos(ch), '#ffffff', big ? 0.9 : 0.6);
+      if (big) ring(chestPos(ch), '#ffffff', 1.8, 0.3);
+      burst(chestPos(ch), color || '#ffb347', big ? 22 : 14, big ? 4 : 3.2);
       burst(chestPos(ch), '#ffffff', 5, 2);
       shake(out.dmg > 45 ? 0.16 : 0.08, 0.22);
       glitch(ch).then(() => flashChar(ch, '#ff5a3c'));
@@ -1513,6 +1631,7 @@
     if (out.ko) {
       await wait(0.4);
       sfx('ko'); buzz([90, 50, 160]);
+      hitFx(1);
       ch.idle = false; ch.down = true;
       pop(headPos(ch).add(new T.Vector3(0, 0.5, 0)), textTex('K.O.', '#ff6a50'), 0.6, 1.2, 0.3);
       await toPose(ch, 'ko', 0.45, ease.in);
@@ -2206,6 +2325,7 @@
       });
     }
     tweens.length = 0; parts.length = 0; updaters.length = 0;
+    impact = hitStop = zoomKick = 0; camera.zoom = 1; camera.updateProjectionMatrix();
   }
 
   function skip() { skipping = true; }

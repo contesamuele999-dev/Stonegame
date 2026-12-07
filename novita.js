@@ -5,6 +5,14 @@
  */
 window.NOVITA = [
   {
+    data: '2026-12-07',
+    titolo: 'Combattimenti più spettacolari',
+    testo: [
+      'Aure, scintille, onde d\'urto e fulmini ora brillano davvero, con un bagliore che si espande intorno.',
+      'I colpi che vanno a segno hanno più peso: un attimo di fermo immagine, la telecamera che si avvicina, una stella d\'impatto e l\'immagine che vibra nei colori. Più forte il colpo, più forte l\'effetto.',
+    ],
+  },
+  {
     data: '2026-11-04',
     titolo: 'Ingressi in campo e combo',
     testo: [
