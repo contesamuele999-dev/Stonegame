@@ -719,7 +719,7 @@
         trainer: { cards: ['federica', 'celeste', 'viola'], lv: 7, cpu: 'normale', sight: 5,
           intro: 'Una signora non rifiuta mai un duello. Prego, prima tu.', win: 'Oh my. Che maleducazione vincere così bene.', after: 'Il Maestro Liming Yue è severo, ma giusto.' } },
     ],
-    wild: { rate: 0.1, n: 2, cpu: 'normale', pool: [['federica', 6, 8], ['niccolo', 6, 8], ['strahinja', 6, 8], ['celeste', 6, 7], ['grazia', 6, 7], ['roberto', 6, 8, 4], ['john', 8, 8, 2], ['signorello', 8, 8, 2]] },
+    wild: { rate: 0.1, n: 2, cpu: 'normale', pool: [['federica', 6, 8], ['niccolo', 6, 8], ['strahinja', 6, 8], ['celeste', 6, 7], ['grazia', 6, 7], ['roberto', 6, 8, 4], ['john', 8, 8, 2], ['antoldi', 8, 8, 2], ['signorello', 8, 8, 2]] },
   };
 
   maps.palestra_liming = {

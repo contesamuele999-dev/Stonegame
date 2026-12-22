@@ -1,5 +1,5 @@
 /* Service worker: salva il gioco sul telefono per aprirlo anche senza internet. */
-const CACHE = 'stonetao-v53';
+const CACHE = 'stonetao-v54';
 const FILES = [
   "./",
   "index.html",
@@ -51,6 +51,7 @@ const FILES = [
   "img/arian.jpg",
   "img/margian.jpg",
   "img/sonia.jpg",
+  "img/antoldi.jpg",
   "img/retro.jpg",
   "img/samuele.jpg",
   "img/signorello.jpg",
@@ -90,6 +91,7 @@ const FILES = [
   "img/volti/arian.jpg",
   "img/volti/margian.jpg",
   "img/volti/sonia.jpg",
+  "img/volti/antoldi.jpg",
   "img/volti/samuele.jpg",
   "img/volti/signorello.jpg",
   "img/volti/strahinja.jpg",

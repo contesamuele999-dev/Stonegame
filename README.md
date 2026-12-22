@@ -1,6 +1,6 @@
 # Stone Temple Cards Game
 
-Gioco di carte digitale per la palestra **Stone Temple Tao**, giocabile dal telefono con 36 personaggi della palestra (tra cui il Maestro Liming Yue e il Gatto Dorato) e 2 Leggende del Taijiquan stile Chen.
+Gioco di carte digitale per la palestra **Stone Temple Tao**, giocabile dal telefono con 37 personaggi della palestra (tra cui il Maestro Liming Yue e il Gatto Dorato) e 2 Leggende del Taijiquan stile Chen.
 
 - **Contro il computer**, con tre livelli di difficoltà: facile, normale e difficile.
 - **Torneo**: 5 incontri contro squadre sempre più forti, fino al Tempio dei Maestri.
@@ -32,6 +32,7 @@ Dal menu iniziale, "📖 Modalità Storia". Si crea il proprio personaggio (nome
 - **La trama**: il Maestro Samuele dà il primo compagno (Grazia, Alessandro o Annastella) e due allieve; il rivale Tommaso si ripresenta tre volte. Quattro sigilli: Federica (Palestrina delle medie), il Maestro Liming Yue (Inghilterra), Chen Delang (Piazza del Taiji), e infine Samuele alla Stone Temple Tao, dopo aver incontrato le Leggende nel Tempio Ancestrale.
 - **Musiche**: ogni tipo di incontro ha il suo tema chiptune originale, con intro a scala discendente: spiriti selvatici, allenatori, rivale, capopalestra, Leggende e sfida finale; la fanfara accompagna premi e livelli dopo una vittoria. Il tema parte già quando un allenatore ti vede. Fuori dalla storia: allenatore contro il computer, rivale in 2 e online, capopalestra all'ultimo incontro del torneo; nei menu resta la musica del tempio.
 - **Le sfide** si giocano con il motore e lo schermo di sempre. Gli allenatori ti sfidano quando ti vedono; chi perde paga il 10% delle monete e torna all'ultima città.
+- **Difficoltà**: facile, normale o difficile. Si sceglie all'inizio del viaggio e si cambia quando si vuole dal menu (vale dalla sfida dopo, Arena compresa). Normale lascia gli avversari come nella mappa; facile e difficile spostano di un gradino l'IA dell'avversario e gli danno il 10% di PV in meno o l'8% in più (e metà di tanto sull'ATK): tabella `DIFF` in `storia.js`.
 - **Spiriti selvatici**: nell'erba alta (e nelle grotte) saltano fuori gli spiriti delle carte. Si combatte o si scappa; chi vince può usare una **pergamena** per reclutarli (riesce più spesso con gli Allievi, meno con Istruttori e Maestri).
 - **Livelli delle carte**: ogni carta in squadra guadagna esperienza (anche perdendo, un terzo); ogni livello dà +4% a PV, ATK e DEF, fino al livello 10 (15, 20 e 25 con l'evoluzione). **Potenziare** una carta (dal menu Carte) usa una copia doppia e qualche moneta: +1 livello subito.
 - **Evolvere** (dal menu Carte): una carta al livello massimo evolve con una copia doppia, i **Frammenti del Qi** e qualche moneta (★: 3 frammenti e 1000 ₵, ★★: 6 e 3000, ★★★: 10 e 8000), con la scena della trasformazione. Ogni stadio alza il livello massimo di 5 e dà più PV, ATK e DEF, ma costa 1 Punto Dojo in più: nel dettaglio della carta si sceglie con quale forma combattere. I frammenti si vincono all'Arena del Tempio: 1 per campione (2 dal piano 15, 3 dal 30) e 1 con la sfida del giorno.
@@ -120,7 +121,7 @@ Sulle carte in campo i simboli in basso a sinistra mostrano le mosse speciali: �
 
 **Eventi in palestra.** Ogni 3 round capita qualcosa che vale per tutte le carte in campo, di entrambe le squadre, per un round: Lezione extra (+15 PV), Aria condizionata rotta (ATK −15%), Il Maestro osserva (+10 ATK a Maestri e Istruttori), Musica a palla (+10 ATK), Pulizie del tatami (via gli effetti negativi), Riscaldamento (+15 DEF). Si possono spegnere dalle impostazioni.
 
-**Gradi.** Il grado è quello stampato sulla carta: Maestri (Andrea, Chen Delang, Chicca Fossa, Elia Moretton, John Higginson, Katya, Liming Yue), Istruttori (Samuele Contessa, Niccolò Cividini, Strahinja Crnic, Federica Siciliano, Lorenzo Signorello), Allievi (tutte le carte senza grado stampato). Le **Leggende** Chen Wangting (Fondatore Supremo) e Chen Zhenglei (Gran Maestro) costano 6 Punti Dojo, contano come Maestri e si sbloccano vincendo il torneo.
+**Gradi.** Il grado è quello stampato sulla carta: Maestri (Andrea, Chen Delang, Chicca Fossa, Elia Moretton, John Higginson, Katya, Liming Yue, Mario Antoldi), Istruttori (Samuele Contessa, Niccolò Cividini, Strahinja Crnic, Federica Siciliano, Lorenzo Signorello), Allievi (tutte le carte senza grado stampato). Le **Leggende** Chen Wangting (Fondatore Supremo) e Chen Zhenglei (Gran Maestro) costano 6 Punti Dojo, contano come Maestri e si sbloccano vincendo il torneo.
 
 **Palestre (carte terreno).** Ogni sfida si combatte in una palestra, scelta prima della partita o a sorte; il suo effetto vale per entrambe le squadre e nell'arena 3D cambiano fondale e pavimento.
 - *Stone Temple Tao* (Lancenigo, sede principale): tutte le carte +15 PV e gli eventi in palestra capitano ogni 2 round invece di 3.
@@ -168,7 +169,7 @@ I **nomi delle mosse non sono stati toccati**. Sono cambiati i punti e, dove ser
 2. **Aggiungere i PV** (punti vita), che sulle carte non c'erano.
 3. **Bilanciare.** Ho fatto giocare il computer contro sé stesso per migliaia di partite con squadre casuali e ho corretto i valori finché ogni carta vinceva più o meno quanto le altre, tenendo conto del suo costo.
 
-**Regola dei gradi.** Un Allievo non ha mai PV, ATK o DEF più alti di quelli di un Istruttore, di un Maestro o di una Leggenda: oggi il tetto è 140 PV, 65 ATK e 55 DEF. I PV di Istruttori, Maestri e Leggende li calcola `hpFor` in `engine.js`, molto sopra gli Allievi (da 175 a 300): si parte da 180 (Istruttori, costo 3), 235 (Maestri, costo 4) e 300 (Leggende, costo 6), ogni 2 punti di ATK+DEF sopra la media del grado tolgono 1 PV e ogni Punto Dojo di costo in più ne aggiunge 30. Chicca Fossa (190, sotto Samuele), Andrea (205) e Chen Wangting (300) hanno PV fissi (`hpFix`). Le Leggende hanno PV, ATK e DEF più alti di qualunque altra carta; Chen Zhenglei non supera mai Chen Wangting e Andrea non sta mai sotto Samuele. Sotto le Leggende, le carte con ATK+DEF più alti sono Elia, Andrea, Chen Delang, Samuele e Strahinja. Gli Allievi si bilanciano con il costo e con le mosse. `tools/test-combattimento.js` lo controlla, carte segrete comprese.
+**Regola dei gradi.** Un Allievo non ha mai PV, ATK o DEF più alti di quelli di un Istruttore, di un Maestro o di una Leggenda: oggi il tetto è 140 PV, 65 ATK e 55 DEF. I PV di Istruttori, Maestri e Leggende li calcola `hpFor` in `engine.js`, molto sopra gli Allievi (da 175 a 300): si parte da 180 (Istruttori, costo 3), 235 (Maestri, costo 4) e 300 (Leggende, costo 6), ogni 2 punti di ATK+DEF sopra la media del grado tolgono 1 PV e ogni Punto Dojo di costo in più ne aggiunge 30. Mario Antoldi (185), Chicca Fossa (190, sotto Samuele), Andrea (205) e Chen Wangting (300) hanno PV fissi (`hpFix`). Le Leggende hanno PV, ATK e DEF più alti di qualunque altra carta; Chen Zhenglei non supera mai Chen Wangting e Andrea non sta mai sotto Samuele. Sotto le Leggende, le carte con ATK+DEF più alti sono Elia, Andrea, Chen Delang, Samuele e Strahinja. Gli Allievi si bilanciano con il costo e con le mosse. `tools/test-combattimento.js` lo controlla, carte segrete comprese.
 
 Valori in gioco (a sinistra della freccia il valore stampato sulla carta):
 
@@ -183,6 +184,7 @@ Valori in gioco (a sinistra della freccia il valore stampato sulla carta):
 | Samuele Contessa | Istruttore | 4 | 200 | 100 → **90** | 90 → **70** |
 | Liming Yue | Maestro | 4 | 240 | 100 → **75** | 100 → **70** |
 | Chicca Fossa | Maestro | 3 | 190 | 70 → **65** | 60 |
+| Mario Antoldi | Maestro | 3 | 185 | 67 | 45 → **55** |
 | Katya | Maestro | 3 | 215 | 60 → **65** | 80 → **70** |
 | Federica Siciliano | Istruttore | 3 | 190 | 50 → **65** | 50 → **55** |
 | Lorenzo Signorello | Istruttore | 3 | 175 | 100 → **80** | 90 → **65** |
@@ -322,6 +324,10 @@ Valori in gioco (a sinistra della freccia il valore stampato sulla carta):
 **Margherita Carli**
 - *Parlantina Competente* (ricarica 4): Stordisce il nemico con una serie di nozioni super utili (1 turno) mentre lo colpisce.
 - *Discernimento Occulto* (ricarica 3): Attacca senza che il nemico se ne accorga, con 20 ATK in più: non si può schivare.
+
+**Mario Antoldi**
+- *An-spiegazione* (ricarica 5): «Si fa con la destra, ma anche con la sinistra»: attacca con 10 danni in più e stordisce il nemico per 1 turno.
+- *An-accetta dall'alto* (ricarica 5): L'accetta fusa nel braccio: danni +30%, ignora e annulla invulnerabilità, schivate, contrattacchi e danni ridotti.
 
 **Nicole Fava**
 - *Cameraman Improvvisato* (ricarica 4): Cattura l'istante perfetto: prende fino a 15 punti DEF dell'avversario e li aggiunge ai suoi per 2 turni; il suo prossimo attacco fa il 25% in più.

@@ -1165,6 +1165,25 @@
   }
 
   // ------------------------------------------------------------ SFIDE
+  // difficoltà del viaggio: sposta di un gradino l'IA dell'avversario e ne ritocca le forze ("normale" = come da mappa)
+  const DIFF = {
+    facile: { step: -1, boost: 0.9, desc: 'Avversari più deboli e distratti.' },
+    normale: { step: 0, desc: 'Il viaggio come è stato pensato.' },
+    difficile: { step: 1, boost: 1.08, desc: 'Avversari più forti e più furbi.' },
+  };
+  const CPU = ['facile', 'normale', 'difficile'];
+  const diffOf = () => (s && DIFF[s.diff] ? s.diff : 'normale'); // i viaggi vecchi non hanno il campo
+  function foeFor(diff, cpu) {
+    const d = DIFF[diff] || DIFF.normale, i = CPU.indexOf(cpu || 'normale');
+    return Object.assign({ cpu: CPU[Math.max(0, Math.min(2, i + d.step))] }, d.boost ? { boost: d.boost } : {});
+  }
+  async function chooseDiff() {
+    const v = await panel(`<div class="st-head"><h3>Difficoltà</h3><button class="st-btn" data-st="close" data-close>Chiudi</button></div>
+      ${CPU.map(k => `<div class="st-item"><div><b>${k[0].toUpperCase() + k.slice(1)}</b><p>${DIFF[k].desc}</p></div><button class="st-btn ${diffOf() === k ? 'pri' : ''}" data-st="diff" data-v="${k}" aria-pressed="${diffOf() === k}">${diffOf() === k ? 'Attiva' : 'Scegli'}</button></div>`).join('')}
+      <p class="st-note">Vale dalla prossima sfida. Si cambia quando vuoi dal menu.</p>`,
+      (a, t) => { if (a === 'close') closePanel(null); if (a === 'diff') closePanel(t.dataset.v); });
+    if (v) { s.diff = v; save(); }
+  }
   function battle(o) {
     const lv = Array.isArray(o.lv) ? o.lv : o.cards.map(() => o.lv || 1);
     return new Promise(res => {
@@ -1172,7 +1191,7 @@
       S.UI.storyBattle({
         players: [
           { name: s.name, cards: s.team.slice(), lv: s.team.map(id => s.cards[id].lv), ev: s.team.map(formOf) },
-          { name: o.name, cards: o.cards.slice(), lv, cpu: o.cpu || 'normale' },
+          Object.assign({ name: o.name, cards: o.cards.slice(), lv }, foeFor(diffOf(), o.cpu)),
         ],
         terrain: o.terrain, music: o.music, kind: o.kind,
         onEnd: win => {
@@ -1356,7 +1375,7 @@
   function openMenu() {
     menuOpen = true; keys.held = [];
     el.menu.hidden = false;
-    el.menu.innerHTML = [['carte', '🃏 Carte'], ['tessera', '🪪 Tessera'], ['salva', '💾 Salva'], ['esci', '🚪 Esci'], ['chiudi', '✖ Chiudi']]
+    el.menu.innerHTML = [['carte', '🃏 Carte'], ['tessera', '🪪 Tessera'], ['diff', `⚔️ Difficoltà: ${diffOf()}`], ['salva', '💾 Salva'], ['esci', '🚪 Esci'], ['chiudi', '✖ Chiudi']]
       .map(([k, l]) => `<button role="menuitem" data-st="m-${k}">${l}</button>`).join('');
     el.menu.querySelector('button').focus({ preventScroll: true });
   }
@@ -1365,6 +1384,7 @@
     closeMenu();
     if (k === 'carte') run(() => cardsPanel(false));
     if (k === 'tessera') run(tessera);
+    if (k === 'diff') run(chooseDiff);
     if (k === 'salva') { save(); run(() => say('Viaggio salvato! Si salva anche da solo a ogni porta e a ogni sfida.')); }
     if (k === 'esci') close();
   }
@@ -1426,6 +1446,7 @@
     }
     s.name = name.slice(0, 12);
     await customize('Che aspetto hai?');
+    await chooseDiff();
     await say(M.INTRO_END, sam);
     el.box.hidden = true;
     await fade(false);
@@ -1493,6 +1514,6 @@
 
   window.Storia = { open, close, sync, hasSave: () => !!readSave() };
   // per i test automatici
-  window.Storia._t = { TILES, FRONT, BACK, SIDE, SIDE_LEGS, LEGS, TREE, ROCK, TALL, LANTERN,
+  window.Storia._t = { TILES, FRONT, BACK, SIDE, SIDE_LEGS, LEGS, TREE, ROCK, TALL, LANTERN, foeFor,
     where: () => ({ map: MAP && MAP.id, x: P.x, y: P.y, dir: P.dir, s }), warp: (m, x, y) => run(() => warp(m, x, y, 'down')), capture, rng };
 })();

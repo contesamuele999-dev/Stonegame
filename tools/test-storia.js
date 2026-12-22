@@ -128,5 +128,12 @@ for (let n = 1; n <= 60; n++) {
 }
 AR.DAILY.forEach((r, i) => { if (!okTeam(AR.dailyFoe(aS, r, T.rng(i)).cards)) fail('arena', `sfida del giorno ${r.name}: squadra non valida`); });
 
+// difficoltà del viaggio: "normale" (e i viaggi vecchi) non cambia nulla, facile e difficile spostano IA e forze
+for (const [d, cpu, want] of [['normale', 'facile', '{"cpu":"facile"}'], [undefined, 'difficile', '{"cpu":"difficile"}'], ['facile', 'facile', '{"cpu":"facile","boost":0.9}'],
+  ['facile', 'difficile', '{"cpu":"normale","boost":0.9}'], ['difficile', undefined, '{"cpu":"difficile","boost":1.08}'], ['difficile', 'difficile', '{"cpu":"difficile","boost":1.08}']]) {
+  const got = JSON.stringify(T.foeFor(d, cpu));
+  if (got !== want) fail('difficoltà', `${d}/${cpu}: ${got}, atteso ${want}`);
+}
+
 if (errors) { console.log(`\n${errors} problemi.`); process.exit(1); }
 console.log(`Mappe a posto: ${Object.keys(M.maps).length} mappe controllate.`);

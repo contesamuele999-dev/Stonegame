@@ -1,56 +1,57 @@
-partite 8000 in 121.0s | turni medi 21.6 | vince chi inizia 50.9% | senza esito 0
-zhenglei    costo 6   89.3%  (28)  uso att/m1/m2 70% / 13% / 17%
-wangting    costo 6   76.0%  (25)  uso att/m1/m2 76% / 14% / 10%
-federica    costo 3   59.3%  (1863)  uso att/m1/m2 56% / 18% / 26%
-strahinja   costo 3   56.2%  (1821)  uso att/m1/m2 65% / 11% / 24%
-caterina    costo 1   56.1%  (1630)  uso att/m1/m2 76% / 2% / 21%
-katya       costo 3   55.6%  (1953)  uso att/m1/m2 63% / 7% / 29%
-niccolo     costo 3   55.1%  (1855)  uso att/m1/m2 72% / 21% / 7%
-elia        costo 4   54.7%  (1286)  uso att/m1/m2 81% / 9% / 10%
-liming      costo 4   54.4%  (1303)  uso att/m1/m2 64% / 29% / 7%
-lorenzo     costo 2   53.8%  (1857)  uso att/m1/m2 81% / 5% / 14%
-samuele     costo 4   53.6%  (1348)  uso att/m1/m2 70% / 21% / 9%
-annastella  costo 2   53.1%  (1895)  uso att/m1/m2 44% / 30% / 26%
-chen        costo 4   52.7%  (1305)  uso att/m1/m2 56% / 29% / 15%
-signorello  costo 3   52.1%  (1910)  uso att/m1/m2 74% / 16% / 10%
-chicca      costo 3   51.9%  (1791)  uso att/m1/m2 50% / 24% / 26%
-sonia       costo 2   51.2%  (1898)  uso att/m1/m2 58% / 17% / 25%
-john        costo 4   50.9%  (1323)  uso att/m1/m2 68% / 8% / 24%
-remigio     costo 2   50.9%  (1967)  uso att/m1/m2 73% / 8% / 19%
-roberto     costo 3   50.9%  (1812)  uso att/m1/m2 50% / 24% / 25%
-annalisa    costo 1   50.6%  (1582)  uso att/m1/m2 69% / 18% / 13%
-margherita  costo 2   49.7%  (1920)  uso att/m1/m2 49% / 28% / 23%
-nicole      costo 1   49.5%  (1587)  uso att/m1/m2 53% / 23% / 24%
-giulia      costo 2   49.3%  (1931)  uso att/m1/m2 55% / 30% / 14%
-andrea      costo 4   49.0%  (1350)  uso att/m1/m2 77% / 8% / 15%
-celeste     costo 2   47.7%  (1942)  uso att/m1/m2 68% / 32% / 0%
-raffaele    costo 2   47.7%  (1873)  uso att/m1/m2 43% / 27% / 30%
-adriano     costo 2   47.3%  (1863)  uso att/m1/m2 79% / 0% / 21%
-grazia      costo 2   47.3%  (1951)  uso att/m1/m2 36% / 32% / 32%
-viola       costo 2   47.2%  (1868)  uso att/m1/m2 59% / 14% / 27%
-christian   costo 2   46.4%  (1865)  uso att/m1/m2 52% / 30% / 18%
-gatto       costo 2   46.1%  (1980)  uso att/m1/m2 51% / 25% / 25%
-margian     costo 2   46.0%  (1969)  uso att/m1/m2 70% / 22% / 8%
-ruben       costo 2   45.6%  (1878)  uso att/m1/m2 59% / 32% / 9%
-alessandro  costo 2   45.3%  (1877)  uso att/m1/m2 50% / 33% / 17%
-vittorio    costo 2   44.9%  (1938)  uso att/m1/m2 46% / 29% / 25%
-arian       costo 2   44.9%  (1901)  uso att/m1/m2 82% / 10% / 8%
-simone      costo 2   44.8%  (1909)  uso att/m1/m2 74% / 8% / 18%
-luca        costo 2   43.8%  (1946)  uso att/m1/m2 64% / 7% / 29%
-chi perde la prima carta vince il 37.9%
+partite 8000 in 99.7s | turni medi 21.5 | vince chi inizia 51.0% | senza esito 0
+zhenglei    costo 6   89.5%  (38)  uso att/m1/m2 68% / 14% / 19%
+wangting    costo 6   88.5%  (26)  uso att/m1/m2 75% / 14% / 11%
+federica    costo 3   58.3%  (1791)  uso att/m1/m2 56% / 17% / 27%
+strahinja   costo 3   57.0%  (1836)  uso att/m1/m2 64% / 12% / 24%
+caterina    costo 1   56.7%  (1551)  uso att/m1/m2 76% / 2% / 21%
+antoldi     costo 3   56.4%  (1797)  uso att/m1/m2 57% / 24% / 19%
+katya       costo 3   55.6%  (1809)  uso att/m1/m2 63% / 7% / 29%
+elia        costo 4   54.4%  (1192)  uso att/m1/m2 80% / 9% / 11%
+liming      costo 4   54.1%  (1223)  uso att/m1/m2 65% / 29% / 7%
+niccolo     costo 3   54.0%  (1810)  uso att/m1/m2 71% / 21% / 7%
+chicca      costo 3   53.3%  (1823)  uso att/m1/m2 51% / 24% / 25%
+signorello  costo 3   52.3%  (1770)  uso att/m1/m2 73% / 17% / 10%
+samuele     costo 4   52.1%  (1195)  uso att/m1/m2 70% / 21% / 9%
+annalisa    costo 1   51.9%  (1648)  uso att/m1/m2 69% / 19% / 13%
+andrea      costo 4   51.7%  (1214)  uso att/m1/m2 78% / 8% / 14%
+chen        costo 4   51.7%  (1175)  uso att/m1/m2 56% / 29% / 15%
+lorenzo     costo 2   51.2%  (1892)  uso att/m1/m2 81% / 6% / 14%
+roberto     costo 3   51.0%  (1793)  uso att/m1/m2 50% / 25% / 26%
+annastella  costo 2   50.7%  (1833)  uso att/m1/m2 45% / 30% / 25%
+sonia       costo 2   50.6%  (1925)  uso att/m1/m2 58% / 17% / 25%
+giulia      costo 2   50.3%  (1978)  uso att/m1/m2 54% / 31% / 15%
+remigio     costo 2   50.1%  (1844)  uso att/m1/m2 73% / 8% / 19%
+margherita  costo 2   48.9%  (1925)  uso att/m1/m2 49% / 28% / 23%
+celeste     costo 2   48.9%  (1891)  uso att/m1/m2 68% / 32% / 0%
+john        costo 4   48.3%  (1188)  uso att/m1/m2 68% / 8% / 24%
+raffaele    costo 2   48.1%  (1847)  uso att/m1/m2 43% / 27% / 30%
+adriano     costo 2   48.0%  (1803)  uso att/m1/m2 79% / 0% / 21%
+nicole      costo 1   47.8%  (1578)  uso att/m1/m2 53% / 23% / 24%
+grazia      costo 2   47.2%  (1905)  uso att/m1/m2 35% / 32% / 33%
+viola       costo 2   46.8%  (1881)  uso att/m1/m2 59% / 13% / 28%
+luca        costo 2   46.6%  (1831)  uso att/m1/m2 65% / 6% / 29%
+simone      costo 2   46.0%  (1831)  uso att/m1/m2 73% / 8% / 18%
+christian   costo 2   46.0%  (1839)  uso att/m1/m2 52% / 30% / 18%
+alessandro  costo 2   45.6%  (1880)  uso att/m1/m2 50% / 33% / 17%
+margian     costo 2   45.3%  (1941)  uso att/m1/m2 70% / 22% / 8%
+ruben       costo 2   45.0%  (1822)  uso att/m1/m2 60% / 32% / 8%
+gatto       costo 2   45.0%  (1881)  uso att/m1/m2 51% / 25% / 25%
+vittorio    costo 2   44.5%  (1951)  uso att/m1/m2 46% / 29% / 25%
+arian       costo 2   43.8%  (1843)  uso att/m1/m2 82% / 10% / 8%
+chi perde la prima carta vince il 37.8%
 --- armi
-nessuna      95.2%  (166)
-shuangjian   49.6%  (3763)
-dao          48.7%  (3733)
-dadao        48.0%  (3880)
-jian         48.0%  (3799)
-shuangdao    48.0%  (3780)
-qiang        47.6%  (3629)
-qimeigun     46.7%  (3709)
-dagan        46.7%  (3787)
+nessuna      98.2%  (164)
+shuangjian   51.0%  (3708)
+qiang        48.7%  (3694)
+dao          48.7%  (3668)
+dadao        48.5%  (3855)
+jian         47.5%  (3729)
+shuangdao    47.3%  (3664)
+qimeigun     47.0%  (3826)
+dagan        45.5%  (3818)
 --- palestre (turni medi)
-priula      21.0  (1631)
-liming      21.4  (1598)
-nessuno     21.5  (1548)
-lancenigo   23.2  (1616)
-chenjiagou  21.0  (1607)
+priula      20.8  (1520)
+chenjiagou  20.8  (1560)
+nessuno     21.3  (1674)
+liming      21.3  (1644)
+lancenigo   23.0  (1602)

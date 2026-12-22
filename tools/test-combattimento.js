@@ -178,4 +178,16 @@ assert.ok(duos > 0, 'il computer non usa mai le tecniche di coppia');
   assert.ok(margian.hp >= 103, 'Catering Abbestia non cura');
   assert.ok(!S.actorOptions(c, luca).some(o => o.ok && o.i >= 0), 'Luca agisce mentre studia');
 }
+// Mario Antoldi: l'accetta spezza la guardia, la spiegazione stordisce
+{
+  const c = S.createGame({ seed: 5, first: 0, gymEvents: false, players: [{ name: 'A', cards: ['antoldi', 'grazia', 'caterina', 'viola'] }, { name: 'B', cards: ['samuele', 'annastella', 'vittorio', 'remigio'] }] });
+  const u = c.players[0].field[0], [t, t2] = c.players[1].field;
+  t.st.push({ type: 'invuln', dur: 2, value: 0, src: 1, at: 0 }, { type: 'atkAdd', dur: 2, value: 10, src: 1, at: 0 });
+  const [m1, m2] = S.CARD.antoldi.moves, hp = t.hp;
+  m2.use(c, u, t);
+  assert.ok(t.hp < hp, 'l\'accetta non passa la guardia');
+  assert.deepStrictEqual(t.st.map(s => s.type), ['atkAdd'], 'la guardia resta in piedi o cadono altri effetti');
+  m1.use(c, u, t2);
+  assert.ok(t2.hp < t2.maxHp && t2.st.some(s => s.type === 'stun'));
+}
 console.log(`ok · in 30 partite il computer ha usato il Qi ${qi} volte e il Cambio ${swaps}; in 20 partite di Allievi ${duos} tecniche e ${fus} fusioni`);

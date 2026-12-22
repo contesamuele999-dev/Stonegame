@@ -528,6 +528,22 @@
       ],
     },
     {
+      id: 'antoldi', name: 'Mario Antoldi', rank: 'M', cost: 3, hp: 140, atk: 67, def: 55, hpFix: 185,
+      orig: { atk: 67, def: 45 },
+      moves: [
+        { name: 'An-spiegazione', target: 'enemy', cd: 5, hit: { flat: 10 },
+          desc: 'Si fa con la destra, ma anche con la sinistra: attacca con +10 danni e stordisce il nemico per 1 turno con spiegazioni incomprensibili.',
+          use(g, u, t) { log(g, `🌀 ${nm(u)}: "Si fa con la destra... ma anche con la sinistra."`); attack(g, u, t, { flat: 10 }); stun(g, t, u, 1); } },
+        { name: 'An-accetta dall\'alto', target: 'enemy', cd: 5, pierce: true, hit: { mul: 1.3 },
+          desc: 'L\'accetta fusa nel braccio cala dall\'alto: danni +30%. Spezza la guardia: ignora e annulla invulnerabilità, schivate, contrattacchi e danni ridotti.',
+          use(g, u, t) {
+            const guard = s => ['invuln', 'evade', 'reflect', 'counter'].includes(s.type) || (s.type === 'dmgIn' && s.value < 1);
+            if (t.st.some(guard)) { t.st = t.st.filter(s => !guard(s)); log(g, `🪓 La guardia di ${nm(t)} va in pezzi!`); }
+            attack(g, u, t, { mul: 1.3, pierce: true });
+          } },
+      ],
+    },
+    {
       id: 'arian', name: 'Arian Ghadimi', rank: 'A', cost: 2, hp: 140, atk: 60, def: 55,
       orig: { atk: 30, def: 20 },
       moves: [

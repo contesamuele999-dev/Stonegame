@@ -5,6 +5,14 @@
  */
 window.NOVITA = [
   {
+    data: '2026-12-22',
+    titolo: 'Difficoltà della storia e Mario Antoldi',
+    testo: [
+      'Modalità Storia: ora scegli la difficoltà (facile, normale o difficile) all\'inizio del viaggio, e la cambi quando vuoi dal menu. Chi ha già un viaggio in corso parte da normale: non cambia nulla.',
+      'Nuova carta: il Maestro Mario Antoldi. An-spiegazione colpisce e stordisce («si fa con la destra, ma anche con la sinistra»), An-accetta dall\'alto spezza la guardia. Nella Modalità Storia si incontra, di rado, nel parco inglese.',
+    ],
+  },
+  {
     data: '2026-12-07',
     titolo: 'Combattimenti più spettacolari',
     testo: [
