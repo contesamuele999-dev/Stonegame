@@ -1,0 +1,78 @@
+// Tastiera, joystick e tocco: ogni sorgente finisce nello stesso comando che legge regole.js.
+const TASTI = [
+  { KeyA: 'sx', KeyD: 'dx', KeyW: 'su', KeyS: 'giu', Space: 'salto', KeyF: 'leggero', KeyG: 'forte', KeyH: 'speciale', KeyR: 'guardia', ShiftLeft: 'guardia' },
+  { ArrowLeft: 'sx', ArrowRight: 'dx', ArrowUp: 'su', ArrowDown: 'giu', ShiftRight: 'salto', Numpad0: 'salto', KeyK: 'leggero', Numpad1: 'leggero', KeyL: 'forte', Numpad2: 'forte', Semicolon: 'speciale', Numpad3: 'speciale', KeyO: 'guardia', NumpadEnter: 'guardia' },
+];
+// da soli si usano le due mani larghe: frecce o WASD per muoversi, J K L per colpire
+const SOLO = { ...TASTI[0], ArrowLeft: 'sx', ArrowRight: 'dx', ArrowUp: 'su', ArrowDown: 'giu', KeyJ: 'leggero', KeyK: 'forte', KeyL: 'speciale', KeyI: 'guardia', ShiftRight: 'guardia' };
+const PAD = { 0: 'salto', 2: 'leggero', 3: 'forte', 1: 'speciale', 4: 'guardia', 5: 'guardia', 6: 'guardia', 7: 'guardia', 12: 'su', 13: 'giu', 14: 'sx', 15: 'dx' };
+export const LEGENDA = {
+  solo: [['Muoviti', 'W A S D o frecce'], ['Salto', 'Spazio'], ['Leggero', 'J (o F)'], ['Forte', 'K (o G): tieni premuto per caricare'], ['Speciale', 'L (o H)'], ['Guardia', 'I o Maiusc: con una direzione schivi']],
+  due: [['Giocatore 1', 'W A S D · Spazio salta · F leggero · G forte · H speciale · R guardia'], ['Giocatore 2', 'Frecce · Maiusc destro salta · K leggero · L forte · Ò speciale · O guardia (o tastierino 0 1 2 3 Invio)']],
+  pad: [['Joystick', 'A salta · X leggero · Y forte · B speciale · dorsali guardia']],
+};
+/** Tasti da mostrare a schermo: un gruppo per giocatore, coppie [tasto, azione]. */
+export const TASTI_VISTI = {
+  solo: [[['A D', 'Muoviti'], ['Spazio', 'Salta'], ['J', 'Leggero'], ['K', 'Forte'], ['L', 'Speciale'], ['I', 'Guardia']]],
+  due: [[['A D', 'Muoviti'], ['Spazio', 'Salta'], ['F', 'Leggero'], ['G', 'Forte'], ['H', 'Speciale'], ['R', 'Guardia']], [['← →', 'Muoviti'], ['Maiusc destro', 'Salta'], ['K', 'Leggero'], ['L', 'Forte'], ['Ò', 'Speciale'], ['O', 'Guardia']]],
+};
+const PULSANTI = [['guardia', 'Guardia', '守'], ['speciale', 'Speciale', '氣'], ['forte', 'Forte', '拳'], ['leggero', 'Leggero', '掌'], ['salto', 'Salto', '躍']];
+
+export function creaComandi(radice, { pausa, conferma }) {
+  let umani = 1, attivo = false;
+  const giu = [new Set(), new Set()], scatti = [new Set(), new Set()], padPrima = [{}, {}], padOra = [null, null];
+  let startPrima = false, confPrima = false;
+  const mappa = (c) => { if (umani === 1) return SOLO[c] ? [0, SOLO[c]] : null; for (const i of [0, 1]) if (TASTI[i][c]) return [i, TASTI[i][c]]; return null; };
+  const premi = (i, a) => { if (!giu[i].has(a)) scatti[i].add(a); giu[i].add(a); };
+  const azzera = () => { giu.forEach((s) => s.clear()); scatti.forEach((s) => s.clear()); leva.x = leva.y = 0; pomello.style.transform = ''; };
+
+  const tasto = (e) => {
+    if (e.type === 'keydown' && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) pausa(); return; }
+    const m = attivo && mappa(e.code); if (!m) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (e.type === 'keyup') giu[m[0]].delete(m[1]); else if (!e.repeat) premi(...m);
+  };
+  // rilasciare un tasto vale anche a partita ferma, altrimenti resta incastrato
+  window.addEventListener('keydown', tasto, true); window.addEventListener('keyup', tasto, true); window.addEventListener('blur', azzera);
+
+  // ---- tocco: levetta che nasce sotto il pollice, cinque pulsanti a destra
+  const tocco = document.createElement('div'); tocco.className = 'sm-tocco'; tocco.hidden = true;
+  tocco.innerHTML = `<div class="sm-leva"><i><b></b></i></div><div class="sm-tasti">${PULSANTI.map(([a, n, s]) => `<button type="button" class="sm-t-${a}" data-a="${a}" aria-label="${n}"><span lang="zh">${s}</span><small>${n}</small></button>`).join('')}</div>`;
+  radice.append(tocco);
+  const area = tocco.querySelector('.sm-leva'), base = area.firstElementChild, pomello = base.firstElementChild, leva = { x: 0, y: 0, id: null, ox: 0, oy: 0 };
+  const muovi = (e) => { const R = 46, dx = e.clientX - leva.ox, dy = e.clientY - leva.oy, d = Math.hypot(dx, dy), k = d > R ? R / d : 1; leva.x = (dx * k) / R; leva.y = (-dy * k) / R; pomello.style.transform = `translate(${dx * k}px,${dy * k}px)`; };
+  area.addEventListener('pointerdown', (e) => { if (leva.id !== null) return; e.preventDefault(); leva.id = e.pointerId; area.setPointerCapture(e.pointerId); const r = area.getBoundingClientRect(); leva.ox = e.clientX; leva.oy = e.clientY; base.style.left = e.clientX - r.left + 'px'; base.style.top = e.clientY - r.top + 'px'; base.style.bottom = 'auto'; muovi(e); });
+  area.addEventListener('pointermove', (e) => { if (e.pointerId === leva.id) muovi(e); });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) area.addEventListener(t, (e) => { if (e.pointerId !== leva.id) return; leva.id = null; leva.x = leva.y = 0; pomello.style.transform = ''; });
+  for (const b of tocco.querySelectorAll('button')) {
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('giu'); premi(0, b.dataset.a); });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, () => { b.classList.remove('giu'); giu[0].delete(b.dataset.a); });
+  }
+  tocco.addEventListener('contextmenu', (e) => e.preventDefault());
+  const conTocco = matchMedia('(pointer: coarse)').matches;
+
+  return {
+    conTocco, azzera,
+    /** Da chiamare quando comincia o finisce il controllo dei lottatori. */
+    accendi(si, quanti = umani) { umani = quanti; attivo = si; azzera(); tocco.hidden = !(si && conTocco); },
+    /** Una volta per fotogramma: i joystick non mandano eventi. Se uno si stacca, resta la tastiera. */
+    aggiorna() {
+      const pads = [...(navigator.getGamepads?.() ?? [])].filter((p) => p?.connected && p.mapping === 'standard');
+      padOra[0] = padOra[1] = null;
+      if (umani === 2 && pads.length === 1) padOra[1] = pads[0]; else pads.slice(0, umani).forEach((p, i) => { padOra[i] = p; });
+      const start = pads.some((p) => p.buttons[9]?.pressed), conf = pads.some((p) => p.buttons[0]?.pressed);
+      if (start && !startPrima) pausa(); if (conf && !confPrima && !attivo) conferma(); startPrima = start; confPrima = conf;
+      padOra.forEach((p, i) => { const o = {}; if (p) for (const b in PAD) if (p.buttons[b]?.pressed) o[PAD[b]] = true; if (attivo) for (const a in o) if (!padPrima[i][a]) scatti[i].add(a); padPrima[i] = o; });
+    },
+    /** Comando del giocatore i per un fotogramma di regole: gli scatti si consumano. */
+    leggi(i) {
+      const g = giu[i], p = padPrima[i], ha = (a) => g.has(a) || !!p[a], s = scatti[i], as = padOra[i]?.axes ?? [0, 0], z = (v) => (Math.abs(v) > 0.28 ? v : 0);
+      const c = {
+        x: Math.max(-1, Math.min(1, (ha('dx') ? 1 : 0) - (ha('sx') ? 1 : 0) + z(as[0]) + (i ? 0 : z(leva.x)))), y: Math.max(-1, Math.min(1, (ha('su') ? 1 : 0) - (ha('giu') ? 1 : 0) - z(as[1]) + (i ? 0 : z(leva.y)))),
+        salto: s.has('salto'), saltoTenuto: ha('salto'), leggero: s.has('leggero'), forte: s.has('forte'), forteTenuto: ha('forte'), speciale: s.has('speciale'), guardia: ha('guardia'),
+      };
+      s.clear(); return c;
+    },
+    libera() { window.removeEventListener('keydown', tasto, true); window.removeEventListener('keyup', tasto, true); window.removeEventListener('blur', azzera); tocco.remove(); },
+  };
+}

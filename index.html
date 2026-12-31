@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#140f0c">
-<meta name="versione" content="54">
+<meta name="versione" content="55">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="img/icona-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -468,17 +468,6 @@
   .xp-line { color: var(--gold) !important; font-family: var(--label); font-weight: 700; font-size: 17px; }
 
   /* ---------- arena 3D ---------- */
-  .arena3d { position: fixed; inset: 0; z-index: 40; background: #1b120d; overflow: hidden; cursor: pointer; }
-  .arena3d canvas { position: absolute; inset: 0; display: block; }
-  .arena-title { position: absolute; left: 16px; right: 16px; top: calc(18px + env(safe-area-inset-top, 0px)); text-align: center; pointer-events: none; z-index: 2; }
-  .arena-who { font-family: var(--label); font-weight: 700; font-size: 15px; letter-spacing: .14em; text-transform: uppercase; color: var(--paper); text-shadow: 0 2px 4px #000; }
-  .arena-move { font-family: var(--display); font-size: clamp(28px, 8.5vw, 46px); line-height: 1.05; color: var(--temple); text-shadow: 0 3px 0 #140f0c, 0 0 18px #000a; text-wrap: balance; }
-  .arena3d.show .arena-title { animation: slam .45s cubic-bezier(.2, 1.6, .4, 1); }
-  .arena-flash { position: absolute; inset: 0; opacity: 0; pointer-events: none; z-index: 1; }
-  .arena-skip { position: absolute; left: 16px; right: 140px; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); text-align: left; font-family: var(--label); font-weight: 600; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--paper-dim); z-index: 2; pointer-events: none; }
-  .arena-speed { position: absolute; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 3; }
-  .arena-speed .speed { background: #140f0ccc; }
-  @keyframes slam { from { transform: scale(1.8); opacity: 0; } to { transform: none; opacity: 1; } }
   body.arena-open { overflow: hidden; }
 
   /* ---------- promemoria accesso ---------- */
@@ -683,16 +672,15 @@
 <audio id="canzone-lobby" src="audio/lobby.mp3" preload="auto" loop></audio>
 <div id="app"></div>
 <div id="layer"></div>
-<script src="vendor/three.min.js?v=54"></script>
-<script src="engine.js?v=54"></script>
-<script src="audio.js?v=54"></script>
-<script src="voce.js?v=54"></script>
-<script src="net.js?v=54"></script>
-<script src="arena3d.js?v=54"></script>
-<script src="cloud.js?v=54"></script>
-<script src="mondo.js?v=54"></script>
-<script src="storia.js?v=54"></script>
-<script src="novita.js?v=54"></script>
-<script src="ui.js?v=54"></script>
+<script src="engine.js?v=55"></script>
+<script src="audio.js?v=55"></script>
+<script src="voce.js?v=55"></script>
+<script src="net.js?v=55"></script>
+<script src="arena3d.js?v=55"></script>
+<script src="cloud.js?v=55"></script>
+<script src="mondo.js?v=55"></script>
+<script src="storia.js?v=55"></script>
+<script src="novita.js?v=55"></script>
+<script src="ui.js?v=55"></script>
 </body>
 </html>

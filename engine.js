@@ -537,7 +537,7 @@
         { name: 'An-accetta dall\'alto', target: 'enemy', cd: 5, pierce: true, hit: { mul: 1.3 },
           desc: 'L\'accetta fusa nel braccio cala dall\'alto: danni +30%. Spezza la guardia: ignora e annulla invulnerabilità, schivate, contrattacchi e danni ridotti.',
           use(g, u, t) {
-            const guard = s => ['invuln', 'evade', 'reflect', 'counter'].includes(s.type) || (s.type === 'dmgIn' && s.value < 1);
+            const guard = s => ['invuln', 'evade', 'fuga', 'reflect', 'counter'].includes(s.type) || (s.type === 'dmgIn' && s.value < 1);
             if (t.st.some(guard)) { t.st = t.st.filter(s => !guard(s)); log(g, `🪓 La guardia di ${nm(t)} va in pezzi!`); }
             attack(g, u, t, { mul: 1.3, pierce: true });
           } },
@@ -583,6 +583,31 @@
         { name: 'Attesa Scomoda', target: 'enemies', cd: 4,
           desc: 'Fissa i nemici proprio quando pensano che se ne sia andata: tutti confusi per 2 turni (possono colpirsi da soli).',
           use(g, u) { for (const f of enemies(g, u.owner)) confuse(g, f, u, 2); log(g, `👁️ ${nm(u)} è ancora lì che li fissa...`); } },
+      ],
+    },
+    {
+      id: 'pompeo', name: 'Sara Pompeo', rank: 'A', cost: 2, hp: 140, atk: 57, def: 55,
+      orig: { atk: 50, def: 60 },
+      moves: [
+        { name: 'Social Attack', target: 'enemy', cd: 6,
+          desc: 'Mette l\'avversario sotto i riflettori di Instagram: per l\'imbarazzo non può agire per 2 turni.',
+          use(g, u, t) { log(g, `📱 ${nm(u)} mette ${nm(t)} nelle storie: che imbarazzo!`); stun(g, t, u, 2); } },
+        { name: 'Foto-proiezione', target: 'self', cd: 3,
+          desc: 'Trova la posa perfetta: +20 ATK per la mossa del prossimo turno.',
+          use(g, u) { addStatus(g, u, u, 'atkAdd', 1, 20, true); log(g, `📸 ${nm(u)} è in posa perfetta: +20 ATK!`); } },
+      ],
+    },
+    {
+      id: 'silvia', name: 'Silvia Bonsembiante', rank: 'A', cost: 2, hp: 140, atk: 65, def: 55,
+      orig: { atk: 60, def: 50 },
+      moves: [
+        // fuga: mentre scappa non agisce (isStunned) e schiva tutto (attack); l'ultimo turno rientra con i danni in più
+        { name: 'Fuga dall\'Istruttore', target: 'self', cd: 7,
+          desc: 'Scappa: schiva ogni attacco dei prossimi 3 turni avversari, ma intanto non agisce. Quando rientra, il primo colpo a sorpresa fa +5 danni.',
+          use(g, u) { addStatus(g, u, u, 'fuga', 3, 5, true); log(g, `🏃 ${nm(u)} scappa dall'Istruttore!`); } },
+        { name: 'Abbinata Ciana', target: 'enemy', cd: 5,
+          desc: 'Tutta in verde acqua: +10 ATK per 2 turni, e l\'avversario resta stordito 1 turno a chiedersi come fa a essere sempre abbinata.',
+          use(g, u, t) { addStatus(g, u, u, 'atkAdd', 2, 10, true); log(g, `🩵 ${nm(u)} è tutta abbinata: +10 ATK!`); stun(g, t, u, 1); } },
       ],
     },
     {
@@ -810,7 +835,7 @@
   };
   const ELEMENT_OF = {
     lorenzo: 'fuoco', caterina: 'fuoco', alessandro: 'fuoco', remigio: 'fuoco', giulia: 'fuoco',
-    arian: 'fuoco',
+    arian: 'fuoco', pompeo: 'fuoco', silvia: 'montagna',
     vittorio: 'vento', celeste: 'vento', christian: 'vento', margherita: 'vento', raffaele: 'vento', margian: 'vento',
     viola: 'montagna', adriano: 'montagna', simone: 'montagna', annastella: 'montagna', luca: 'montagna',
     nicole: 'foresta', annalisa: 'foresta', ruben: 'foresta', grazia: 'foresta', gatto: 'foresta', sonia: 'foresta',
@@ -1116,8 +1141,8 @@
     if (u.card === 'adriano' && !u.form) addStatus(g, u, u, 'vibrOff', 1, 0, true);
     if (!opts.pierce) {
       if (has(t, 'invuln')) { log(g, `${nm(t)} è invulnerabile!`); ev(g, { type: 'status', uid: t.uid, text: 'IMMUNE' }); return 0; }
-      if (has(t, 'evade')) {
-        t.st = t.st.filter(s => s.type !== 'evade');
+      if (has(t, 'evade') || has(t, 'fuga')) {
+        t.st = t.st.filter(s => s.type !== 'evade'); // la fuga invece dura
         log(g, `${nm(t)} schiva il colpo!`); ev(g, { type: 'status', uid: t.uid, text: 'SCHIVATA' }); return 0;
       }
       if (t.card === 'celeste' && !t.form && t.cds[1] === 0) {
@@ -1131,6 +1156,8 @@
     let ignoreDef = opts.ignoreDef;
     const fe = get(u, 'feint');
     if (fe) { ignoreDef = true; u.st = u.st.filter(s => s !== fe); log(g, `La finta riesce: ${nm(u)} elude la difesa!`); }
+    const fu = get(u, 'fuga'); // rientro a sorpresa di Silvia
+    if (fu) { opts = Object.assign({}, opts, { flat: (opts.flat || 0) + fu.value }); u.st = u.st.filter(s => s !== fu); log(g, `💨 ${nm(u)} rientra a sorpresa!`); }
     const w = weaponOf(u) || {};
     let def = ignoreDef ? 0 : effDef(g, t) * (opts.defMul || 1) - (w.pierceDef || 0);
     def = Math.max(-25, def);
@@ -1293,7 +1320,7 @@
   }
 
   // ---------------------------------------------------------------- AZIONI
-  function isStunned(f) { return has(f, 'stun'); }
+  function isStunned(f) { const s = get(f, 'fuga'); return has(f, 'stun') || !!s && s.dur > 1; }
 
   // può ancora fare un'azione "vera" (non gratuita) in questo turno?
   function canAct(g) {
@@ -1490,7 +1517,7 @@
   function clone(g) { const c = JSON.parse(JSON.stringify(g)); c.silent = true; c.events = []; c.log = []; return c; }
 
   function expectedHit(g, u, t) {
-    if (has(t, 'invuln') || has(t, 'evade') || has(t, 'hidden') || has(t, 'reflect')) return 0;
+    if (has(t, 'invuln') || has(t, 'evade') || has(t, 'fuga') || has(t, 'hidden') || has(t, 'reflect')) return 0;
     if (t.card === 'celeste' && !t.form && t.cds[1] === 0) return 0;
     const w = weaponOf(u) || {};
     let atk = effAtk(g, u) * (w.twice ? 2 * w.twice : 1);
@@ -1506,7 +1533,7 @@
   function previewDamage(g, u, m, t) {
     if (!m || !m.hit) return null;
     const h = m.hit;
-    const blocked = !m.pierce && (has(t, 'invuln') || has(t, 'evade') || has(t, 'reflect') || (t.card === 'celeste' && !t.form && t.cds[1] === 0));
+    const blocked = !m.pierce && (has(t, 'invuln') || has(t, 'evade') || has(t, 'fuga') || has(t, 'reflect') || (t.card === 'celeste' && !t.form && t.cds[1] === 0));
     if (blocked) return [0, 0];
     const w = weaponOf(u) || {};
     const hits = m.basic && w.twice ? 2 : 1;
@@ -1566,6 +1593,7 @@
           if (s.type === 'regen') v += sign * s.value * Math.min(s.dur, 3);
           if (s.type === 'growth') v += sign * (s.value + 10);
           if (s.type === 'stun') v -= sign * 12;
+          if (s.type === 'fuga') v += sign * 4 * s.dur;
           if (s.type === 'confuse') v -= sign * 8;
         }
       }

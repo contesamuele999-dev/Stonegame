@@ -190,4 +190,25 @@ assert.ok(duos > 0, 'il computer non usa mai le tecniche di coppia');
   m1.use(c, u, t2);
   assert.ok(t2.hp < t2.maxHp && t2.st.some(s => s.type === 'stun'));
 }
+// Sara Pompeo: 2 turni di stordimento e +20 ATK al colpo dopo. Silvia: in fuga schiva 3 turni avversari, non agisce, poi rientra con +5
+{
+  const c = S.createGame({ seed: 5, first: 0, gymEvents: false, players: [{ name: 'A', cards: ['pompeo', 'silvia', 'caterina', 'viola'] }, { name: 'B', cards: ['samuele', 'annastella', 'vittorio', 'remigio'] }] });
+  const [sara, silvia] = c.players[0].field, [t, t2] = c.players[1].field;
+  const [social, foto] = S.CARD.pompeo.moves, [fuga, ciana] = S.CARD.silvia.moves, stordito = f => f.st.some(s => s.type === 'stun');
+  social.use(c, sara, t); foto.use(c, sara); fuga.use(c, silvia);
+  ciana.use(c, silvia, t2);
+  assert.ok(stordito(t2) && silvia.st.some(s => s.type === 'atkAdd' && s.value === 10));
+  for (let k = 0; k < 3; k++) {
+    assert.ok(!S.actorOptions(c, silvia).some(o => o.ok && o.i >= 0), 'Silvia agisce mentre scappa');
+    S.passTurn(c);
+    assert.strictEqual(stordito(t), k < 2, 'Social Attack: servono 2 turni fermi');
+    const hp = silvia.hp; S.H.attack(c, c.players[1].field[2], silvia, {});
+    assert.strictEqual(silvia.hp, hp, 'Silvia colpita in fuga');
+    S.passTurn(c);
+    if (!k) assert.ok(sara.st.some(s => s.type === 'atkAdd' && s.value === 20), 'la posa perfetta non arriva al turno dopo');
+  }
+  assert.ok(S.actorOptions(c, silvia).some(o => o.ok), 'Silvia non rientra');
+  const hp = t.hp; assert.ok(S.doAction(c, { actor: silvia.uid, move: -1, target: t.uid }));
+  assert.ok(t.hp < hp && !silvia.st.some(s => s.type === 'fuga'), 'il rientro non colpisce o la fuga resta');
+}
 console.log(`ok · in 30 partite il computer ha usato il Qi ${qi} volte e il Cambio ${swaps}; in 20 partite di Allievi ${duos} tecniche e ${fus} fusioni`);

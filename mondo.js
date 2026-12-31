@@ -598,7 +598,7 @@
           win: ['Di nuovo?! Va bene, va bene...', 'Vado in Cina ad allenarmi con i veri Maestri. Ci rivediamo là!'],
           lose: 'Te l\'avevo detto! Allenati ancora, {n}!' } },
     ],
-    wild: { rate: 0.09, pool: [['vittorio', 4, 6], ['viola', 4, 6], ['annastella', 4, 6], ['remigio', 5, 6], ['gatto', 4, 6, 6], ['giulia', 4, 6, 6], ['margian', 4, 6, 6], ['sonia', 4, 6, 6], ['lorenzo', 5, 6, 5], ['niccolo', 6, 6, 2]] },
+    wild: { rate: 0.09, pool: [['vittorio', 4, 6], ['viola', 4, 6], ['annastella', 4, 6], ['remigio', 5, 6], ['gatto', 4, 6, 6], ['giulia', 4, 6, 6], ['margian', 4, 6, 6], ['sonia', 4, 6, 6], ['silvia', 4, 6, 6], ['pompeo', 4, 6, 6], ['lorenzo', 5, 6, 5], ['niccolo', 6, 6, 2]] },
     exits: [{ x: 7, y: 0, to: 'montello', tx: 13, ty: 18 }, { x: 7, y: 27, w: 2, to: 'treviso', tx: 12, ty: 1 }],
   };
 

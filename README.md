@@ -1,6 +1,6 @@
 # Stone Temple Cards Game
 
-Gioco di carte digitale per la palestra **Stone Temple Tao**, giocabile dal telefono con 37 personaggi della palestra (tra cui il Maestro Liming Yue e il Gatto Dorato) e 2 Leggende del Taijiquan stile Chen.
+Gioco di carte digitale per la palestra **Stone Temple Tao**, giocabile dal telefono con 39 personaggi della palestra (tra cui il Maestro Liming Yue e il Gatto Dorato) e 2 Leggende del Taijiquan stile Chen.
 
 - **Contro il computer**, con tre livelli di difficoltà: facile, normale e difficile.
 - **Torneo**: 5 incontri contro squadre sempre più forti, fino al Tempio dei Maestri.
@@ -12,17 +12,24 @@ Gioco di carte digitale per la palestra **Stone Temple Tao**, giocabile dal tele
 - **Account e classifica generale**: all'apertura si entra con email e password (o si gioca senza account), con «Password dimenticata?» per riceverne una nuova via email e «Cambia password» dal profilo; livelli con punti esperienza a ogni sfida, classifica di tutti i giocatori e carte sbloccate salvate online, da ritrovare su un altro telefono.
 - **Suoni e musica** sintetizzati nel browser, **vibrazione** sui colpi forti, **partita salvata** in automatico e **installabile come app**, anche offline.
 - **Collezione** con tutte le carte originali e i valori usati in gioco.
-- **Animazioni 3D**: a ogni azione parte una scena in un'arena 3D. I lottatori hanno il volto preso dalla propria carta, la divisa nei colori della carta e la cintura del grado (oro Maestro, nera Istruttore, bianca Allievo). Ogni mossa ha il suo gesto e il suo effetto, e il bersaglio reagisce al risultato vero: danni, schivata, immunità, stordimento, confusione, K.O.
-- **Teste 3D** con il volto della carta: cranio a uovo, viso proiettato sul davanti con i bordi sfumati, capelli e orecchie (il colore dei capelli si ricava dalla foto o si fissa a mano in `arena3d.js`).
-- **Lottatori 3D** con divisa da kung fu (colletto alla coreana, alamari, maniche e pantaloni larghi, fascia con le code, scarpe con la suola bianca), luci realistiche e ombre vere sul pavimento.
-- **Aure di energia** in stile Super Saiyan in base al grado: Allievo alone bianco, Istruttore fiamma blu, Maestro fiamma d'oro con fulmini e capelli luminosi a punta, Leggenda aura viola e oro con fulmini e onda d'urto. Chi agisce si carica all'inizio della scena; Maestri e Leggende coinvolti restano accesi.
-- **Ologrammi** in stile Yu-Gi-Oh: ogni lottatore sta sulla propria carta appoggiata sul tatami e si materializza da lì con un fascio di luce. Con le mosse speciali la carta si alza e si attiva; quando un lottatore va K.O. la sua carta si spegne.
+- **Sfide in 3D**: a ogni azione parte una scena con gli stessi personaggi, le stesse arene e lo stesso Kung Fu di Stone Temple Smash. Ogni persona ha il viso, i capelli e la divisa della sua carta; ogni mossa ha il suo gesto, il nome cinese e il suo effetto, e il bersaglio reagisce al risultato vero: danni, schivata, immunità, stordimento, confusione, K.O. Vale contro il computer, in due, online, nella Modalità Storia e nei replay.
+- **Ingressi, coppie, fusioni e armi**: ognuno entra in campo a modo suo e fa il saluto; le tecniche di coppia uniscono il Qi in una sfera; la fusione ha il suo ballo; chi ha un'arma la impugna davvero.
+- **Aura** in base al grado (Maestri e Leggende restano accesi), anello a terra col colore della squadra, dorato o iridescente per le carte speciali.
 - **Velocità di gioco** regolabile in ogni momento (lenta, normale, veloce): pensata anche per chi ha bisogno di più tempo per leggere.
 - **Modalità Storia**: un viaggio a piedi in stile gioco di ruolo portatile, con città, percorsi, grotte e palestre (vedi sotto).
 - **Promemoria di accesso**: chi gioca senza account vede in home (e a fine partita) un invito ad accedere o registrarsi, che serve per le statistiche di gioco e per entrare in classifica. "Più tardi" lo nasconde fino alla prossima visita.
 - **Chat della palestra**: dalla home, "💬 Chat della palestra", tutti i giocatori con l'account si scrivono (fino a 300 caratteri, un messaggio ogni 3 secondi). Il pulsante 😀 accanto al messaggio apre le emoji: toccandone una si aggiunge dove c'è il cursore. Notifiche in app: quando arriva un messaggio compare un avviso in alto (toccandolo si apre la chat) e il pulsante della home mostra quanti messaggi non hai letto. Si cancellano i propri messaggi e si silenzia chi disturba (solo sul proprio telefono). Si attiva con `supabase/aggiornamento-5.sql` (vedi sotto).
 - **Il grido di Liming Yue**: la sua mossa *Onomotopia Disastrosa* si grida al microfono. Il gioco ascolta e riconosce «Shuaaa!», «Iiii!» o «Paaa!» dalla forma del suono (fruscio iniziale, vocale i o a), senza servizi su internet (`voce.js`). Chi non può o non vuole usare il microfono gioca a orecchio: il Maestro grida con la sua voce vera e bisogna riconoscere quale grido è. Il computer riesce 6 volte su 10.
 - **Novità**: dopo ogni aggiornamento, alla prima apertura compare un avviso con le novità (resta finché non si tocca "Ho capito"); tutte le novità si rileggono dal menu, in "📰 Novità". Chi gioca per la prima volta non lo vede. Le novità stanno in `novita.js`: a ogni aggiornamento si aggiunge una voce in cima alla lista.
+
+## Stone Temple Smash
+
+Dal menu iniziale, "👊 Stone Temple Smash": picchiaduro 2.5D di Kung Fu con tutte le 41 carte pubbliche, da 2 a 4 lottatori e quattro arene (tempio, palestra di Lancenigo, Chenjiagou, parco inglese). Ogni colpo alza la percentuale, chi esce dal ring perde una vita (tre a testa). Contro il computer o in due sullo stesso computer (tastiera e joystick); sul telefono in orizzontale con levetta e pulsanti.
+
+- I file stanno in `smash/` e si scaricano solo quando servono (ogni personaggio pesa circa 2 MB, poi resta sul telefono). `regole.js` ha mosse, fisica e computer (senza grafica), `schede.js` i lottatori presi dalle altre carte, `gioco.js` il ciclo di gioco e le schermate, `sfida.js` le scene delle sfide con le carte, `arena.js` e `arene/` i luoghi, `pose.js` le animazioni, `entrate.js` gli ingressi, `armi.js` le armi, `lottatore.js` il personaggio, `comandi.js` tastiera, joystick e tocco, `motore/` luci e materiali.
+- `node tools/test-smash.mjs [parte del nome]` controlla le regole; `node tools/smash-tara.mjs 0` misura l'equilibrio tra tutti i lottatori, con un numero più alto ritrova i pesi in `TARATURA`.
+- I personaggi nascono dalle carte: misure e colori in `tools/smash-persone.json`, poi `python tools/smash-volti.py` e `node tools/smash-scolpisci.mjs` rifanno `smash/modelli/`. Tutto sul computer, nessuna foto esce.
+- Per lavorarci: `node tools/server-prova.mjs 8772` e `tools/smash-gioco.html`, `tools/smash-sfida.html`, `tools/smash-arena.html`, `tools/smash-prova.html`.
 
 ## Modalità Storia
 
@@ -78,7 +85,7 @@ La chat della palestra si attiva incollando `supabase/aggiornamento-5.sql` (una 
 
 - **Livelli**: si guadagnano punti a ogni sfida (contro il computer, torneo, tutorial, online, Modalità Storia e Arena; non in 2 sullo stesso telefono). Con l'account i punti stanno online, senza account restano sul telefono.
 - **Premi di livello**: le palestre di Lancenigo e Ponte della Priula ci sono da subito; quella di Liming Yue si sblocca al livello 4 e la piazza di Chenjiagou all'8. "Sblocca tutte le carte" nelle impostazioni sblocca anche queste. Le armi invece si ricevono in partita.
-- **Carte speciali**: una carta diventa **dorata** dopo 5 vittorie con lei in squadra e **olografica** dopo 15 (bordo e riflessi nella collezione, in partita e sul tatami 3D).
+- **Carte speciali**: una carta diventa **dorata** dopo 5 vittorie con lei in squadra e **olografica** dopo 15 (bordo e riflessi nella collezione, in partita e sotto i piedi nelle scene 3D).
 - **Evoluzione** (stile Super Saiyan): tre stadi oltre la carta base, ★ Risveglio, ★★ Fiamma del Drago e ★★★ Ascesa del Tempio. Si sbloccano con 25, 50 e 100 vittorie con la carta in squadra, oppure evolvendola nella Modalità Storia (vale poi in tutto il gioco). Ogni stadio dà +16%, +28% e +42% a PV, ATK e DEF, alza l'aura di un gradino nell'arena 3D (al terzo stadio l'aura azzurra dell'Ascesa) e costa 1 Punto Dojo in più: la forma si sceglie toccando la stella sulla carta quando si fa la squadra. Il bonus è stato provato con migliaia di partite simulate (`node tools/evoluzione.js`): una squadra con una carta evoluta, a parità di Punti Dojo, vince circa il 52-53%. Online e nei replay la forma viaggia con la squadra.
 - **Missioni**: 3 al giorno (30 punti) e 2 a settimana (120 punti), uguali per tutti; il premio si riscuote dalla schermata Missioni. Con l'account lo assegna il database, una volta sola per missione.
 - **Medaglie**: 18 traguardi (prima vittoria, imbattuto, rimonta, doppio K.O., tutte le palestre, impugnare tutte le armi...), una nascosta.
@@ -190,6 +197,8 @@ Valori in gioco (a sinistra della freccia il valore stampato sulla carta):
 | Lorenzo Signorello | Istruttore | 3 | 175 | 100 → **80** | 90 → **65** |
 | Niccolò Cividini | Istruttore | 3 | 180 | 70 | 65 |
 | Strahinja Crnic | Istruttore | 3 | 175 | 80 | 50 → **70** |
+| Silvia Bonsembiante | Allievo | 2 | 140 | 60 → **65** | 50 → **55** |
+| Sara Pompeo | Allievo | 2 | 140 | 50 → **57** | 60 → **55** |
 | Lorenzo Pattaro | Allievo | 2 | 140 | 90 → **65** | 80 → **55** |
 | Roberto Morini | Istruttore | 3 | 190 | 60 → **65** | 50 → **55** |
 | Adriano Rossetto | Allievo | 2 | 140 | 30 → **50** | 90 → **55** |
@@ -333,6 +342,14 @@ Valori in gioco (a sinistra della freccia il valore stampato sulla carta):
 - *Cameraman Improvvisato* (ricarica 4): Cattura l'istante perfetto: prende fino a 15 punti DEF dell'avversario e li aggiunge ai suoi per 2 turni; il suo prossimo attacco fa il 25% in più.
 - *Gentilezza Ultrapremurosa* (ricarica 5): Il tocco magico della cura: +5 ATK e +5 DEF a ogni membro della squadra in campo per 2 turni, e 10 PV di cura.
 
+**Sara Pompeo**
+- *Social Attack* (ricarica 6): Mette l'avversario sotto i riflettori di Instagram: per l'imbarazzo non può agire per 2 turni.
+- *Foto-proiezione* (ricarica 3): Trova la posa perfetta: +20 ATK per la mossa del prossimo turno.
+
+**Silvia Bonsembiante**
+- *Fuga dall'Istruttore* (ricarica 7): Schiva ogni attacco dei prossimi 3 turni avversari, ma intanto non agisce; quando rientra, il primo colpo fa +5 danni.
+- *Abbinata Ciana* (ricarica 5): +10 ATK per 2 turni e l'avversario resta stordito 1 turno.
+
 **Raffaele Gatto**
 - *Distrazione Kundalinica* (ricarica 2): Distrae l'avversario con foto provocanti e attacca con 10 danni in più.
 - *Battuta Interrompente* (ricarica 4): Di contropiede attacca e ruba un turno al nemico (stordito per 1 turno).
@@ -403,14 +420,15 @@ Il collegamento passa per Supabase Realtime (WebSocket, canale broadcast con pre
 | `index.html` | pagina del gioco e grafica |
 | `ui.js` | schermate, tocchi, animazioni |
 | `engine.js` | carte, regole, effetti e IA (funziona anche in Node) |
-| `arena3d.js` | arena e lottatori 3D, coreografia di ogni mossa (tabella `MOVES`) |
+| `arena3d.js` | colori e gesti delle mosse delle carte (tabelle `LOOK` e `MOVES`); apre le scene di `smash/sfida.js` |
 | `audio.js` | effetti sonori, musica e vibrazione (Web Audio); suona anche le grida registrate di Liming Yue |
 | `voce.js` | ascolta il microfono e riconosce «Shuaaa», «Iiii» e «Paaa» (Onomotopia Disastrosa) |
 | `audio/liming/` | le grida originali del Maestro Liming Yue (tagliate dal LimingPack) e il remix `remix.mp3`, musica della sfida nella Grotta dei Sussurri |
 | `net.js` | partite online tra due telefoni (Supabase Realtime) |
 | `sw.js`, `manifest.webmanifest` | app installabile e funzionamento offline |
-| `vendor/three.min.js` | Three.js r128 (grafica 3D), incluso così il gioco funziona anche offline |
-| `img/` | carte originali ridimensionate (le teste 3D prendono il volto da qui, con le posizioni in `FACE` dentro `arena3d.js`); `img/volti/` i ritagli per le miniature |
+| `smash/` | personaggi, arene e scene 3D, e il picchiaduro |
+| `vendor/three180.js` | Three.js r180 (grafica 3D), incluso così il gioco funziona anche offline |
+| `img/` | carte originali ridimensionate; `img/volti/` i ritagli per le miniature, `img/arene/` le palestre |
 | `tools/simulate.js` | simulatore di bilanciamento |
 | `tools/livelli.js` | confronto tra i livelli di difficoltà |
 | `tools/fusione.js` | quanto valgono tecniche di coppia e fusione (stessa squadra, una sola può usarle) |

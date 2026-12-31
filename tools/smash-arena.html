@@ -1,0 +1,17 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Prova arena</title><style>body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style>
+<script type="module">
+// Pagina di lavoro: la scena ferma con i due lottatori, senza partita.
+import * as THREE from '../vendor/three180.js';
+import { createPipeline } from '../smash/motore/render-pipeline.js';
+import { creaArena } from '../smash/arena.js';
+import { caricaLottatore } from '../smash/lottatore.js';
+import { I, POSE, guardaMossa } from '../smash/pose.js';
+const r = new THREE.WebGLRenderer({ powerPreference: 'high-performance' }); r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; document.body.append(r.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.3, 260), sole = new THREE.DirectionalLight();
+const p = createPipeline({ renderer: r, scene, camera, sun: sole, size: [innerWidth, innerHeight] }); p.sole = sole; p.applyTier({ name: 'x', pixelRatio: 1, volumeSteps: 34, ao: true, shadow: 4096 });
+const t0 = performance.now(); const q = new URLSearchParams(location.search); window.arena = await creaArena({ scene, renderer: r, pipeline: p, id: q.get('id') ?? 'tempio' }); window.msArena = performance.now() - t0;
+window.L = await Promise.all((q.get('chi') ?? 'samuele,chen').split(',').map(caricaLottatore));
+L.forEach((l, i) => { scene.add(l.gruppo); l.gruppo.position.set((i - (L.length - 1) / 2) * 2.2, 0, 0); l.gruppo.rotation.y = (i % 2 ? -1 : 1) * 1.25; l.applica(POSE.G, I); });
+window.vedi = (px, py, pz, tx, ty, tz, fov = 32) => { camera.fov = fov; camera.position.set(px, py, pz); camera.lookAt(tx, ty, tz); camera.updateProjectionMatrix(); arena.aggiorna(0.016, 5); scene.updateMatrixWorld(); p.bloom.strength = arena.bloom; p.composer.render(); };
+Object.assign(window, { I, POSE, guardaMossa, scene, camera, p, r, THREE }); vedi(0, 3.6, 21, 0, 2.6, 0); if (q.has('vuota')) L.forEach((l) => { l.gruppo.visible = false; }); document.title = 'pronto';
+</script>

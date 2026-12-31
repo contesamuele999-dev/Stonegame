@@ -190,6 +190,7 @@
         case 'atkMul': out.push([v > 1 ? 'good' : 'bad', `ATK ×${+v.toFixed(2)}${d(s)}`]); break;
         case 'defMul': out.push([v > 1 ? 'good' : 'bad', `DEF ×${+v.toFixed(2)}${d(s)}`]); break;
         case 'invuln': out.push(['good', compact ? `Invuln.${d(s)}` : `Invulnerabilità${d(s)}`]); break;
+        case 'fuga': out.push(['good', s.dur > 1 ? `In fuga${d(s)}` : 'Rientro +5']); break;
         case 'evade': out.push(['good', `Schiva${d(s)}`]); break;
         case 'counter': out.push(['good', compact ? `Dadi${d(s)}` : `Contrattacco pronto${d(s)}`]); break;
         case 'hidden': out.push(['good', `Sparizione${d(s)}`]); break;
@@ -217,7 +218,7 @@
   // musica: una per ogni tipo di sfida, la canzone della lobby in tutti i menu, senza interruzioni (nella storia sceglie storia.js)
   const TRACK = { cpu: 'allenatore', pvp: 'rivale', online: 'rivale', tutorial: 'selvatico', replay: 'allenatore' };
   function music(name) {
-    if (!window.Sound || !Sound.setTrack || A.screen === 'storia') return;
+    if (!window.Sound || !Sound.setTrack || A.screen === 'storia' || A.screen === 'smash') return;
     Sound.setTrack(name || (A.screen !== 'battle' ? 'lobby' : A.mode === 'storia' ? A.storyTrack || 'allenatore'
       : A.mode === 'torneo' ? (torneo().stage >= TORNEO.length - 1 ? 'capopalestra' : 'allenatore') : TRACK[A.mode] || 'allenatore'));
   }
@@ -225,7 +226,7 @@
     const fn = {
       home: renderHome, setup: renderSetup, build: renderBuild, battle: renderBattle, collection: renderCollection,
       rules: renderRules, ranking: renderRanking, settings: renderSettings, torneo: renderTorneo, online: renderOnline, live: renderLive, missioni: renderMissioni, medaglie: renderMedaglie,
-      account: renderAccount, storia: () => '', novita: renderNovita, chat: renderChat,
+      account: renderAccount, storia: () => '', smash: () => '<p class="hint">Apro Stone Temple Smash…</p>', novita: renderNovita, chat: renderChat,
     }[A.screen];
     $app.innerHTML = fn();
     if (A.screen === 'home') newsPopup();
@@ -246,6 +247,7 @@
   window.addEventListener('popstate', () => {
     if (A.screen === 'home') return;
     if (A.screen === 'storia') { if (window.Storia) Storia.close(); return; }
+    if (A.screen === 'smash') { if (smash && smash.indietro()) history.pushState({ stt: 1 }, ''); else go('home'); return; }
     if ($layer.innerHTML || A.screen === 'battle') {
       // finestra aperta o partita in corso: resto qui, chiudo la finestra o chiedo se abbandonare
       history.pushState({ stt: 1 }, '');
@@ -284,6 +286,7 @@
         ${save ? `<button class="btn primary" data-act="resume">Riprendi partita · turno ${Math.ceil(save.turnNo / 2)}</button>` : ''}
         ${!tutDone ? `<button class="btn ${save ? '' : 'primary'}" data-act="tutorial">Prima volta? Fai il tutorial</button>` : ''}
         <button class="btn story-btn" data-act="storia">📖 Modalità Storia<small>${window.Storia && Storia.hasSave() ? 'Continua il viaggio' : 'Un viaggio tra palestre, grotte e templi'}</small></button>
+        <button class="btn story-btn" data-act="smash">👊 Stone Temple Smash<small>Picchiaduro di Kung Fu: scaraventa l'avversario giù dal tempio</small></button>
         <button class="btn ${save || !tutDone ? '' : 'primary'}" data-act="mode" data-v="cpu">Sfida il computer</button>
         <button class="btn" data-act="go" data-v="live">🏆 Torneo dal vivo<small>4 o 8 giocatori, tabellone sul telefono di chi organizza</small></button>
         <button class="btn" data-act="go" data-v="torneo">Torneo · incontro ${Math.min(t.stage + 1, 5)} di 5${t.titles ? ` · 🏆 ${t.titles}` : ''}</button>
@@ -1418,7 +1421,7 @@
     else {
       let cut = evs.findIndex(e => e.type === 'turn');
       if (cut < 0) cut = evs.length;
-      try { await window.Arena3D.play(buildSpec(d, evs.slice(0, cut))); } catch (e) { /* in caso di errore si prosegue senza 3D */ }
+      try { await window.Arena3D.play(buildSpec(d, evs.slice(0, cut))); } catch (e) { cut = 0; /* senza 3D (per esempio senza rete) si vedono i segni sulle carte */ }
       render();
       await playEvents(evs.slice(cut));
     }
@@ -1810,7 +1813,7 @@
     A.game = S.createGame(setup);
     A.game.events = [];
     A.stats = { specials: 0, kos: 0, effects: 0, doubleKo: false, arms: [] };
-    if (use3D()) Arena3D.preload(setup.players.flatMap(p => p.cards));
+    if (use3D()) Arena3D.preload(setup.players.flatMap(p => p.cards), setup.terrain);
     A.ended = null;
     A.sel = null; A.logOpen = false; A.busy = false; A.banner = '';
     A.view = opts.view !== undefined ? opts.view : 0;
@@ -2263,6 +2266,7 @@
       case 'chat-unmute': C.muted = []; store('chat_muti', C.muted); render(); chatPaint(true); break;
       case 'mode': A.mode = v; go('setup'); break;
       case 'storia': if (window.Storia) { A.screen = 'storia'; render(); Storia.open(); } break;
+      case 'smash': openSmash(); break;
       case 'level': A.level = v; store('level', v); saveNames(); render(); break;
       case 'set': {
         const key = el.dataset.k;
@@ -2565,7 +2569,7 @@
   let updating = false;
   function safeToReload() {
     if (A.mode === 'online' && A.game && A.game.winner === null) return false;
-    if (document.body.classList.contains('arena-open') || A.busy) return false;
+    if (document.body.classList.contains('arena-open') || A.busy || A.screen === 'smash') return false;
     if (A.screen === 'battle' && A.mode === 'storia' && A.game && A.game.winner === null) return false; // le sfide della storia non si salvano a metà
     return true;
   }
@@ -2586,6 +2590,23 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
   setInterval(checkVersion, 5 * 60 * 1000);
   setTimeout(checkVersion, 4000);
+
+  // ------------------------------------------------------------ STONE TEMPLE SMASH (smash/): si scarica solo quando si apre
+  let smash = null;
+  async function openSmash() {
+    A.screen = 'smash'; render();
+    if (window.Sound) Sound.unlock();
+    if (window.Arena3D && Arena3D.libera) Arena3D.libera(); // una scena 3D alla volta: i telefoni non ne reggono due
+    const home = () => { smash = null; go('home'); };
+    try {
+      const m = await import('./smash/gioco.js?v=' + VERSIONE);
+      if (A.screen !== 'smash') return; // tornato indietro mentre scaricava
+      smash = m; await m.apri({ chiudi: home });
+    } catch (e) {
+      console.error('smash:', e);
+      if (A.screen === 'smash') { home(); toastQuick('Stone Temple Smash non si apre: controlla la connessione e riprova.'); }
+    }
+  }
 
   // ------------------------------------------------------------ MODALITÀ STORIA (storia.js): battaglie e carte
   // o = { players, terrain, music, onEnd(vinta: true/false, null se si scappa) }
@@ -2612,7 +2633,7 @@
   S.UI = { storyBattle, unlockCards, unlockEvolution, toastQuick, sfx, voice: title => voicePrompt({ name: title || 'Grida con me' }), home: () => { A.screen = 'home'; render(); } };
 
   // solo per i test automatici (indirizzo che termina con #test)
-  if (location.hash === '#test') window.__sttTest = { A, S, packReplay, launch, newSetup, go, voicePrompt };
+  if (location.hash === '#test') window.__sttTest = { A, S, packReplay, launch, newSetup, go, voicePrompt, storyBattle, perform, afterAction, isLocalTurn };
 
   const replayLink = location.hash.startsWith('#replay=');
   render();

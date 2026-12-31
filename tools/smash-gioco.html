@@ -1,0 +1,9 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Prova partita</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik+Dirt&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>:root{--paper:#eadbc0;--temple:#e8631c;--display:'Rubik Dirt',serif;--label:'Barlow Condensed',sans-serif;--body:Barlow,sans-serif}body{margin:0;background:#000}</style>
+<script src="../audio.js"></script>
+<script type="module">
+// Pagina di lavoro: apre subito la modalità, senza passare dal menu. Le foto delle carte si cercano dalla radice.
+document.head.insertAdjacentHTML('afterbegin', '<base href="../">');
+const m = await import('/smash/gioco.js'); await m.apri({ chiudi: () => { document.title = 'chiuso'; } }); window.P = m.prova; document.title = 'pronto';
+</script>

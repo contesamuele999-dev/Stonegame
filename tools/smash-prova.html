@@ -1,0 +1,32 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Prova lottatori</title>
+<style>body{margin:0;background:#777;overflow:hidden}canvas{display:block}</style>
+<script type="module">
+// Pagina di lavoro, non fa parte del gioco: mostra i lottatori fermi in posa. Parametri: chi=nomi separati da virgola, vista=viso|corpo|lato|dietro, mossa=nome, t=fotogramma
+import * as THREE from '../vendor/three180.js';
+import { caricaLottatore } from '../smash/lottatore.js';
+import { MOSSE } from '../smash/regole.js';
+import { I, POSE, guardaMossa } from '../smash/pose.js';
+const q = new URLSearchParams(location.search), chi = q.get('chi') ?? 'due';
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); r.setPixelRatio(1); r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; document.body.append(r.domElement);
+const s = new THREE.Scene(); s.background = new THREE.Color(0x6d6a68);
+const env = new THREE.Scene(); env.background = new THREE.Color(0x8a94a8); const pan = (c, x, y, z, w) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(4), side: 2 })); m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m); }; pan(0xffe0c0, 6, 6, 6, 5); pan(0xa0c0ff, -8, 3, -4, 6);
+s.environment = new THREE.PMREMGenerator(r).fromScene(env, 0.04).texture; s.environmentIntensity = 0.7;
+const sole = new THREE.DirectionalLight(0xffdfc0, 3); sole.position.set(3, 5, 5); sole.castShadow = true; sole.shadow.mapSize.set(2048, 2048); Object.assign(sole.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 }); sole.shadow.normalBias = 0.015; s.add(sole);
+const pav = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshStandardMaterial({ color: 0x77716a })); pav.rotation.x = -Math.PI / 2; pav.receiveShadow = true; s.add(pav);
+const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.05, 100);
+const ids = chi === 'due' ? ['samuele', 'chen'] : chi.split(','), vista = q.get('vista') ?? 'corpo';
+window.L = await Promise.all(ids.map(caricaLottatore));
+L.forEach((l, i) => { l.gruppo.position.x = (i - (L.length - 1) / 2) * (vista === 'viso' || vista === 'tre' ? 0.42 : 1.3); s.add(l.gruppo); });
+const riposo = { ...I };
+window.mostra = (mossa, t, giro = 0) => {
+  const P = mossa ? (POSE[mossa] ?? guardaMossa(mossa, t)) : riposoPosa();
+  for (const l of L) { if (l.arnese) l.arnese.visible = !!MOSSE[mossa]?.arnese; l.applica(P, I); l.gruppo.rotation.y = giro; }
+};
+function riposoPosa() { const p = Float32Array.from(POSE.SALUTO); p.set([0, 0, 0, .95, 0, .965, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, .33, -.17, .02, .3, -.2, -1, 0, 0, 0, -1, 0, 0, 0, -.33, -.17, .02, -.3, -.2, -1, 0, 0, 0, 1, 0, 0, 0, .105, .088, -.018, 5, 0, 0, .1, 0, 1, -.105, .088, -.018, -5, 0, 0, -.1, 0, 1]); return p; }
+const viste = { viso: [[0, 1.67, +(q.get('d') ?? 1.25)], [0, 1.66, 0]], tre: [[0.62, 1.72, 1.1], [0, 1.64, 0]], corpo: [[0, 1.2, 4.9], [0, 0.95, 0]], lato: [[4.9, 1.2, 0.3], [0, 0.95, 0]], dietro: [[0, 1.6, -4.6], [0, 0.95, 0]] };
+cam.position.set(...viste[vista][0]); cam.lookAt(...viste[vista][1]);
+window.cam = cam; window.rendi = () => r.render(s, cam); window.THREE = THREE;
+mostra(q.get('mossa'), +(q.get('t') ?? 0), +(q.get('giro') ?? 0) * Math.PI / 180); rendi(); document.title = 'pronta';
+/** Griglia di fotogrammi: guarda('avanti', [0,5,9]) */
+window.guarda = (elenco, giro = 1.25) => { const W = innerWidth, H = innerHeight, n = elenco.length, c = Math.ceil(Math.sqrt(n * W / H * 0.95)), rr = Math.ceil(n / c), w = W / c, h = H / rr; r.setScissorTest(true); cam.aspect = w / h; cam.fov = 30; cam.position.set(0, 1.15, 5.1); cam.lookAt(0, 1.05, 0); cam.updateProjectionMatrix(); const uno = L.length > 1; elenco.forEach(([m, t], i) => { r.setViewport((i % c) * w, H - h * (1 + Math.floor(i / c)), w, h); r.setScissor((i % c) * w, H - h * (1 + Math.floor(i / c)), w, h); if (uno) L.forEach((l, k) => { l.gruppo.visible = k === (i % L.length); l.gruppo.position.x = 0; }); mostra(m, t, giro); r.render(s, cam); }); r.setScissorTest(false); };
+</script>

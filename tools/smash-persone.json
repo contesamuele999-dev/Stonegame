@@ -1,0 +1,332 @@
+{
+  "_": "Misure dei lottatori di Stone Temple Smash. volto = foto e punti del viso in pixel della foto (destra/sinistra di chi guarda). Dopo una modifica: python tools/smash-volti.py e node tools/smash-scolpisci.mjs",
+  "samuele": {
+    "fine": true,
+    "volto": {"foto": "img/volti3d/samuele.webp", "occhi": [[180, 240], [320, 240]], "naso": [248, 316], "bocca": [251, 387], "mento": 496, "attaccatura": 70, "guance": [118, 393], "mandibola": [140, 372], "largoNaso": 74, "largaBocca": 104},
+    "corpo": {"alto": 1.0, "largo": 0.96, "spalle": 1.0, "pancia": 0.0, "collo": 0.94},
+    "capelli": {"taglio": "crocchia", "colore": "#1d1512", "spesso": 0.0065},
+    "pelle": "#c99679",
+    "abito": {"tipo": "seta", "giacca": "#b9b2b3", "pantaloni": "#aaa3a6", "bordo": "#14110f", "scarpe": "#0e0d0d"}
+  },
+  "chen": {
+    "fine": true,
+    "volto": {"foto": "img/chen.jpg", "occhi": [[267.6, 147.6], [293.6, 147.6]], "naso": [281, 165.5], "bocca": [280.5, 178], "mento": 199, "attaccatura": 116, "guance": [246, 305], "mandibola": [253, 300], "largoNaso": 13.5, "largaBocca": 21, "contrasto": 0.6},
+    "corpo": {"alto": 0.985, "largo": 1.12, "spalle": 1.06, "pancia": 0.6, "collo": 1.12},
+    "capelli": {"taglio": "indietro", "colore": "#15100e", "spesso": 0.011},
+    "pelle": "#c79a7c",
+    "abito": {"tipo": "gilet", "giacca": "#dcd6cb", "pantaloni": "#17151a", "gilet": "#131216", "bordo": "#8f7a4a", "scarpe": "#0e0d0d"}
+  },
+  "elia": {
+    "fine": true,
+    "volto": {"foto": "img/elia.jpg", "occhi": [[271.6, 135.6], [299, 135.6]], "naso": [287, 151], "bocca": [287, 162], "mento": 183.4, "attaccatura": 103, "guance": [258, 315], "mandibola": [263, 310], "largoNaso": 12, "largaBocca": 23, "contrasto": 0.85},
+    "corpo": {"alto": 1.0, "largo": 0.97, "spalle": 1.0, "pancia": 0, "collo": 0.96},
+    "capelli": {"taglio": "corto", "colore": "#2a1a12", "spesso": 0.009},
+    "pelle": "#cf9a7c",
+    "abito": {"tipo": "giubbotto", "giacca": "#6f6d6c", "pantaloni": "#1d1f26", "bordo": "#1c1b1c", "scarpe": "#141314", "sotto": "#e6e4e6"}
+  },
+  "andrea": {
+    "fine": true,
+    "volto": {"foto": "img/andrea.jpg", "occhi": [[266.24, 147.4], [293.76, 147.4]], "naso": [280, 168], "bocca": [280, 183], "mento": 199, "attaccatura": 113, "guance": [249.43, 310.57], "mandibola": [253.8, 306.2], "largoNaso": 14.85, "largaBocca": 20.96, "contrasto": 0.6, "posa": {"vicino": [281, 146.5], "lontano": [298, 147.5], "naso": [295.5, 165], "bocca": [288, 182.5], "mento": [279, 199], "orecchio": [239, 150]}},
+    "corpo": {"alto": 1.035, "largo": 0.98, "spalle": 1.03, "pancia": 0, "collo": 1.0},
+    "capelli": {"taglio": "coda", "colore": "#1c1210", "spesso": 0.0065},
+    "pelle": "#c89478",
+    "abito": {"tipo": "seta", "giacca": "#1f1730", "pantaloni": "#17121f", "bordo": "#c79a44", "scarpe": "#0e0d0d", "ricamo": "draghi", "cintura": "#6e4a1c", "fascia": 0.022}
+  },
+  "strahinja": {
+    "fine": true,
+    "volto": {"foto": "img/strahinja.jpg", "occhi": [[270, 148.5], [296, 148.5]], "naso": [284.3, 167], "bocca": [285, 179.8], "mento": 196.4, "attaccatura": 133, "guance": [254.5, 314], "mandibola": [259, 309], "largoNaso": 13, "largaBocca": 20, "contrasto": 0.85},
+    "corpo": {"alto": 1.0, "largo": 1.03, "spalle": 1.0, "pancia": 0.15, "collo": 1.0},
+    "capelli": {"taglio": "berretto", "colore": "#141318", "spesso": 0.008},
+    "pelle": "#d6a58c",
+    "abito": {"tipo": "giubbotto", "giacca": "#1f3a74", "pantaloni": "#1b1c22", "bordo": "#0f1730", "scarpe": "#151416", "sotto": "#a9a6ab", "imbottito": 0.0055},
+    "occhiali": {"largo": 0.0262, "alto": 0.0225, "tondo": 0.011, "filo": 0.0022, "colore": "#111013", "cx": 0.0357, "cy": -0.0115}
+  },
+  "katya": {
+    "fine": true,
+    "volto": {"foto": "img/katya.jpg", "occhi": [[269.5, 165.3], [290.5, 165.3]], "naso": [280, 179.4], "bocca": [280, 188.7], "mento": 201, "attaccatura": 139, "guance": [258.67, 301.33], "mandibola": [262.0, 298.0], "largoNaso": 10.33, "largaBocca": 15.0, "contrasto": 0.6, "posa": {"vicino": [260, 166], "lontano": [276.5, 167], "naso": [276, 179.5], "bocca": [270.5, 189], "mento": [268, 202]}},
+    "corpo": {"alto": 0.955, "largo": 0.89, "spalle": 0.9, "pancia": 0, "collo": 0.86, "seno": 0.012, "braccia": 0.92},
+    "capelli": {"taglio": "caschetto", "colore": "#a8a19b", "spesso": 0.012},
+    "pelle": "#d4a08a",
+    "abito": {"tipo": "seta", "giacca": "#141317", "pantaloni": "#121115", "bordo": "#e9e4da", "scarpe": "#0e0d0d"},
+    "occhiali": {"largo": 0.0225, "alto": 0.0205, "tondo": 0.011, "filo": 0.0019, "colore": "#2e1512", "cx": 0.0325, "cy": -0.0057}
+  },
+  "chicca": {
+    "fine": true,
+    "volto": {"foto": "img/chicca.jpg", "occhi": [[267.98, 135.4], [292.02, 135.4]], "naso": [280, 149], "bocca": [280, 162], "mento": 176, "attaccatura": 109, "guance": [256.4, 303.6], "mandibola": [261, 299], "largoNaso": 12.21, "largaBocca": 17.94, "contrasto": 0.8, "posa": {"vicino": [291.6, 135.5], "lontano": [311.5, 137], "naso": [308.5, 151], "bocca": [303.5, 161.5], "mento": [295, 176], "orecchio": [261, 142]}, "sguardo": 0.0045},
+    "corpo": {"alto": 0.955, "largo": 0.88, "spalle": 0.89, "pancia": 0, "collo": 0.86, "seno": 0.013, "braccia": 0.92},
+    "capelli": {"taglio": "basso", "colore": "#14100f", "spesso": 0.006},
+    "pelle": "#d09a78",
+    "abito": {"tipo": "seta", "giacca": "#e6ddcf", "pantaloni": "#ded5c7", "bordo": "#d2481f", "scarpe": "#1a1312", "ricamo": "fiori", "cintura": "#c23a1e", "fascia": 0.02}
+  },
+  "niccolo": {
+    "fine": true,
+    "volto": {"foto": "img/niccolo.jpg", "occhi": [[272, 147.6], [295.6, 147.6]], "naso": [284, 163], "bocca": [284, 172.5], "mento": 196, "attaccatura": 121, "guance": [258, 310], "mandibola": [261, 307], "largoNaso": 14, "largaBocca": 23, "contrasto": 0.8},
+    "corpo": {"alto": 0.985, "largo": 1.09, "spalle": 1.05, "pancia": 0.45, "collo": 1.12},
+    "capelli": {"taglio": "rasato", "colore": "#1a1310", "spesso": 0.003},
+    "pelle": "#cc9674",
+    "abito": {"tipo": "kimono", "giacca": "#e9e5de", "pantaloni": "#e4e0d8", "bordo": "#efebe4", "scarpe": "#17120f", "cintura": "#1a1a2c", "fascia": 0.036}
+  },
+  "lorenzo": {
+    "volto": {"foto": "img/lorenzo.jpg", "occhi": [[249.8, 160.7], [275.5, 160.7]], "naso": [262.6, 177.5], "bocca": [264.0, 190.3], "mento": 206.0, "attaccatura": 136.22, "guance": [234.5, 290.8], "mandibola": [240.21, 285.09], "largoNaso": 13.46, "largaBocca": 22.03, "contrasto": 0.7},
+    "corpo": {"alto": 1.03, "largo": 0.95, "spalle": 1.0, "pancia": 0, "collo": 0.98},
+    "capelli": {"taglio": "corto", "colore": "#1c1310", "spesso": 0.008},
+    "pelle": "#d3a083",
+    "abito": {"tipo": "giubbotto", "giacca": "#16151a", "pantaloni": "#17171c", "bordo": "#b3261f", "scarpe": "#e8e4e0", "sotto": "#1a1a1d"}
+  },
+  "annastella": {
+    "volto": {"foto": "img/annastella.jpg", "occhi": [[265.5, 205.0], [304.5, 205.0]], "naso": [287.0, 230.7], "bocca": [286.0, 246.0], "mento": 273.0, "attaccatura": 170.33, "guance": [243.52, 326.48], "mandibola": [252.81, 317.19], "largoNaso": 20.43, "largaBocca": 30.95, "contrasto": 0.7},
+    "corpo": {"alto": 0.96, "largo": 0.89, "spalle": 0.9, "pancia": 0, "collo": 0.86, "seno": 0.013, "braccia": 0.92},
+    "capelli": {"taglio": "lungo", "colore": "#17100e", "spesso": 0.02, "riccio": 1, "lungo": 0.25},
+    "pelle": "#cf9270",
+    "abito": {"tipo": "seta", "giacca": "#1f6a33", "pantaloni": "#14231a", "bordo": "#b9e07a", "scarpe": "#0e0d0d"},
+    "occhiali": {"largo": 0.0265, "alto": 0.0265, "tondo": 0.0265, "filo": 0.0013, "colore": "#b9975a", "cx": 0.0385, "cy": -0.003, "scure": "#0d130f"}
+  },
+  "vittorio": {
+    "volto": {"foto": "img/vittorio.jpg", "occhi": [[253.0, 222.5], [307.0, 222.5]], "naso": [280, 258], "bocca": [280, 284], "mento": 313, "attaccatura": 179.64, "guance": [225.14, 334.86], "mandibola": [237.14, 322.86], "largoNaso": 29.14, "largaBocca": 39.43, "posa": {"vicino": [285.3, 222.8], "lontano": [339.5, 221.7], "naso": [324, 257], "bocca": [311, 284], "mento": [297, 314], "orecchio": [224, 242]}, "specchia": true, "contrasto": 0.8},
+    "corpo": {"alto": 0.9, "largo": 0.86, "spalle": 0.9, "pancia": 0, "collo": 0.86, "braccia": 0.93},
+    "capelli": {"taglio": "corto", "colore": "#2a1a12", "spesso": 0.007},
+    "pelle": "#d8a487",
+    "abito": {"tipo": "giubbotto", "giacca": "#19181c", "pantaloni": "#1a1a1f", "bordo": "#a3221b", "scarpe": "#e9e5e0", "sotto": "#8f1a16"},
+    "cappello": {"tipo": "visiera", "colore": "#17161a"}
+  },
+  "grazia": {
+    "volto": {"foto": "img/grazia.jpg", "occhi": [[265.1, 213.4], [303.6, 213.4]], "naso": [283.6, 237.5], "bocca": [285.0, 251.3], "mento": 267.0, "attaccatura": 181.83, "guance": [245.24, 323.46], "mandibola": [256.24, 312.46], "largoNaso": 19.56, "largaBocca": 28.11, "stira": 1.2, "contrasto": 0.6},
+    "corpo": {"alto": 0.96, "largo": 0.9, "spalle": 0.92, "pancia": 0, "collo": 0.86, "seno": 0.013, "braccia": 0.92},
+    "capelli": {"taglio": "coda", "colore": "#d6a14c", "spesso": 0.008},
+    "pelle": "#dba27c",
+    "abito": {"tipo": "seta", "giacca": "#8f1a1c", "pantaloni": "#1a1113", "bordo": "#e2b04a", "scarpe": "#0e0d0d", "ricamo": "draghi", "cintura": "#1a1012", "fascia": 0.022}
+  },
+  "celeste": {
+    "volto": {"foto": "img/celeste.jpg", "occhi": [[257.89, 195.45], [317.31, 195.45]], "naso": [289.79, 237.87], "bocca": [289.68, 258.97], "mento": 296.98, "attaccatura": 142.64, "guance": [224.42, 350.78], "mandibola": [239.51, 335.69], "largoNaso": 32.06, "largaBocca": 47.15, "giro": 1.1},
+    "corpo": {"alto": 0.98, "largo": 0.9, "spalle": 0.92, "pancia": 0, "collo": 0.88, "seno": 0.013, "braccia": 0.92},
+    "capelli": {"taglio": "lungo", "colore": "#d9c59a", "spesso": 0.013, "lungo": 0.27},
+    "pelle": "#d6a58c",
+    "abito": {"tipo": "seta", "giacca": "#26356a", "pantaloni": "#151a2c", "bordo": "#d4ae62", "scarpe": "#0e0d0d"},
+    "occhiali": {"largo": 0.0265, "alto": 0.0212, "tondo": 0.01, "filo": 0.0032, "colore": "#0e0e10", "cx": 0.0356, "cy": -0.0063}
+  },
+  "caterina": {
+    "volto": {"foto": "img/caterina.jpg", "occhi": [[248.95, 204.45], [321.35, 204.45]], "naso": [289.99, 242.6], "bocca": [294.46, 273.26], "mento": 318.91, "attaccatura": 142.39, "guance": [207.0, 363.3], "mandibola": [223.09, 347.21], "largoNaso": 41.37, "largaBocca": 48.27, "giro": -26.3, "contrasto": 0.5, "tinta": 1},
+    "corpo": {"alto": 0.95, "largo": 0.95, "spalle": 0.92, "pancia": 0.1, "collo": 0.86, "seno": 0.018, "braccia": 0.92},
+    "capelli": {"taglio": "lungo", "colore": "#b98f5e", "spesso": 0.014, "lungo": 0.22, "onda": 1},
+    "pelle": "#d8a18a",
+    "abito": {"tipo": "seta", "giacca": "#5b2590", "pantaloni": "#1d1226", "bordo": "#d79bff", "scarpe": "#0e0d0d"}
+  },
+  "christian": {
+    "volto": {"foto": "img/christian.jpg", "occhi": [[227.0, 230.75], [293.8, 230.75]], "naso": [259.62, 271.0], "bocca": [260.32, 292.0], "mento": 345.0, "attaccatura": 163.95, "guance": [188.3, 332.5], "mandibola": [202.08, 318.72], "largoNaso": 39.23, "largaBocca": 61.5, "contrasto": 0.85},
+    "corpo": {"alto": 1.0, "largo": 1.05, "spalle": 1.03, "pancia": 0.3, "collo": 1.08},
+    "capelli": {"taglio": "corto", "colore": "#231812", "spesso": 0.005},
+    "pelle": "#cf9779",
+    "abito": {"tipo": "kimono", "giacca": "#1b1b20", "pantaloni": "#17171b", "bordo": "#3ec8e8", "scarpe": "#0e0d0d", "cintura": "#1f8ea6", "fascia": 0.034}
+  },
+  "viola": {
+    "volto": {"foto": "img/viola.jpg", "occhi": [[244.06, 168.9], [297.54, 168.9]], "naso": [273.49, 196.42], "bocca": [267.67, 214.83], "mento": 252.52, "attaccatura": 124.75, "guance": [214.76, 326.84], "mandibola": [226.65, 314.95], "largoNaso": 30.56, "largaBocca": 52.64, "giro": -16.1, "occhi_spenti": true},
+    "corpo": {"alto": 0.94, "largo": 0.93, "spalle": 0.92, "pancia": 0.05, "collo": 0.86, "seno": 0.013, "braccia": 0.92},
+    "capelli": {"taglio": "ricci", "colore": "#4a2c1c", "spesso": 0.02, "gonfio": 0.012, "lungo": 0.09},
+    "pelle": "#d49d83",
+    "abito": {"tipo": "seta", "giacca": "#8c2430", "pantaloni": "#241417", "bordo": "#ffb060", "scarpe": "#0e0d0d"}
+  },
+  "alessandro": {
+    "volto": {"foto": "img/alessandro.jpg", "occhi": [[228.69, 210.9], [309.91, 210.9]], "naso": [279.22, 266.98], "bocca": [277.11, 300.16], "mento": 350.96, "attaccatura": 138.7, "guance": [180.33, 358.27], "mandibola": [197.1, 341.5], "largoNaso": 49.0, "largaBocca": 67.05, "giro": 21.1, "contrasto": 0.85},
+    "corpo": {"alto": 1.02, "largo": 1.05, "spalle": 1.05, "pancia": 0.2, "collo": 1.08},
+    "capelli": {"taglio": "ricci", "colore": "#1c1210", "spesso": 0.024, "gonfio": 0.014, "lungo": 0},
+    "pelle": "#cb9274",
+    "abito": {"tipo": "giubbotto", "giacca": "#26262b", "pantaloni": "#1a1a1e", "bordo": "#e8631c", "scarpe": "#151416", "sotto": "#111114"},
+    "barba": {"spesso": 0.006, "colore": "#241712"}
+  },
+  "adriano": {
+    "volto": {"foto": "img/adriano.jpg", "occhi": [[242.8, 217.2], [318.0, 217.2]], "naso": [280.59, 270.73], "bocca": [280.36, 293.21], "mento": 341.65, "attaccatura": 136.02, "guance": [196.83, 363.97], "mandibola": [212.35, 348.45], "largoNaso": 47.75, "largaBocca": 59.69, "giro": 4.3, "contrasto": 0.85},
+    "corpo": {"alto": 1.0, "largo": 1.1, "spalle": 1.05, "pancia": 0.5, "collo": 1.12},
+    "capelli": {"taglio": "calvo", "colore": "#8d8781", "spesso": 0.003},
+    "pelle": "#d39a7c",
+    "abito": {"tipo": "gilet", "giacca": "#1c1a1c", "pantaloni": "#17151a", "bordo": "#e07a28", "scarpe": "#0e0d0d", "gilet": "#b04e18"},
+    "barba": {"spesso": 0.0035, "colore": "#a49c94", "pizzo": true}
+  },
+  "signorello": {
+    "volto": {"foto": "img/signorello.jpg", "occhi": [[267.29, 181.85], [291.91, 181.85]], "naso": [279.96, 198.43], "bocca": [279.84, 207.74], "mento": 226.09, "attaccatura": 159.96, "guance": [253.41, 305.79], "mandibola": [258.49, 300.71], "largoNaso": 13.68, "largaBocca": 20.33, "giro": -2.6, "contrasto": 0.6},
+    "corpo": {"alto": 1.03, "largo": 1.06, "spalle": 1.08, "pancia": 0, "collo": 1.08},
+    "capelli": {"taglio": "corto", "colore": "#17100e", "spesso": 0.008},
+    "pelle": "#cf9675",
+    "abito": {"tipo": "kimono", "giacca": "#a3161b", "pantaloni": "#7f1216", "bordo": "#d8b25c", "scarpe": "#0e0d0d", "cintura": "#141216", "fascia": 0.036},
+    "barba": {"spesso": 0.003, "colore": "#1a110e"},
+    "cappello": {"tipo": "cappuccio", "colore": "#a3161b"},
+    "guantoni": "#b0181c"
+  },
+  "remigio": {
+    "volto": {"foto": "img/remigio.jpg", "occhi": [[264.5, 163], [295.5, 163]], "naso": [280, 186], "bocca": [280, 195.5], "mento": 213, "attaccatura": 129.54, "guance": [245.06, 314.94], "mandibola": [250.48, 309.52], "largoNaso": 18.7, "largaBocca": 24.6, "posa": {"vicino": [282.5, 163], "lontano": [312, 163], "naso": [300.4, 184.5], "bocca": [295, 195.2], "mento": [292.3, 211], "orecchio": [246, 162]}, "contrasto": 0.55},
+    "corpo": {"alto": 1.05, "largo": 1.12, "spalle": 1.13, "pancia": 0.1, "collo": 1.2},
+    "capelli": {"taglio": "calvo", "colore": "#5a4030", "spesso": 0.003},
+    "pelle": "#cd8f68",
+    "abito": {"tipo": "kimono", "giacca": "#2a5aa8", "pantaloni": "#1f3f7a", "bordo": "#e8e0d2", "scarpe": "#0e0d0d", "cintura": "#c22a20", "fascia": 0.034},
+    "guantoni": "#c4201c"
+  },
+  "nicole": {
+    "volto": {"foto": "img/nicole.jpg", "occhi": [[280.6, 231.3], [325.2, 231.3]], "naso": [306.5, 260.0], "bocca": [305.0, 277.3], "mento": 297.0, "attaccatura": 192.11, "guance": [257.59, 348.21], "mandibola": [269.63, 336.17], "largoNaso": 21.95, "largaBocca": 33.98, "stira": 1.12, "contrasto": 0.75},
+    "corpo": {"alto": 0.96, "largo": 0.87, "spalle": 0.89, "pancia": 0, "collo": 0.86, "seno": 0.013, "braccia": 0.92},
+    "capelli": {"taglio": "basso", "colore": "#8a6440", "spesso": 0.008},
+    "pelle": "#dcaa8c",
+    "abito": {"tipo": "seta", "giacca": "#f0e9df", "pantaloni": "#e8dfd3", "bordo": "#e08fa8", "scarpe": "#0e0d0d", "ricamo": "fiori", "cintura": "#e3a3b4", "fascia": 0.018}
+  },
+  "annalisa": {
+    "volto": {"foto": "img/annalisa.jpg", "occhi": [[256.36, 170.95], [301.54, 170.95]], "naso": [283.02, 202.06], "bocca": [281.75, 222.04], "mento": 252.62, "attaccatura": 135.09, "guance": [231.61, 326.29], "mandibola": [242.37, 315.53], "largoNaso": 24.39, "largaBocca": 31.56, "giro": -6.5, "contrasto": 0.8},
+    "corpo": {"alto": 0.94, "largo": 0.95, "spalle": 0.92, "pancia": 0.12, "collo": 0.86, "seno": 0.016, "braccia": 0.92},
+    "capelli": {"taglio": "ricci", "colore": "#3b241b", "spesso": 0.016, "gonfio": 0.01, "lungo": 0.07},
+    "pelle": "#d5a08c",
+    "abito": {"tipo": "seta", "giacca": "#e4ece2", "pantaloni": "#c9d8cb", "bordo": "#4aa37a", "scarpe": "#0e0d0d", "ricamo": "fiori"}
+  },
+  "giulia": {
+    "volto": {"foto": "img/giulia.jpg", "occhi": [[259.0, 202], [301.0, 202]], "naso": [280, 228.5], "bocca": [280, 244], "mento": 271, "attaccatura": 163.33, "guance": [237.33, 322.67], "mandibola": [248.0, 312.0], "largoNaso": 20.67, "largaBocca": 30.67, "posa": {"vicino": [297.4, 197.9], "lontano": [332.6, 206.3], "naso": [319.4, 229], "bocca": [306.6, 243.7], "mento": [296, 268]}, "specchia": true, "contrasto": 0.75},
+    "corpo": {"alto": 0.96, "largo": 0.87, "spalle": 0.89, "pancia": 0, "collo": 0.86, "seno": 0.013, "braccia": 0.92},
+    "capelli": {"taglio": "lungo", "colore": "#54382a", "spesso": 0.012, "lungo": 0.25, "onda": 0.5},
+    "pelle": "#d8a68a",
+    "abito": {"tipo": "gilet", "giacca": "#26262b", "pantaloni": "#17171b", "bordo": "#b8322a", "scarpe": "#0e0d0d", "gilet": "#1b1a1e"}
+  },
+  "ruben": {
+    "volto": {"foto": "img/ruben.jpg", "occhi": [[289.57, 186.5], [320.03, 186.5]], "naso": [304.45, 207.02], "bocca": [303.48, 221.79], "mento": 242.99, "attaccatura": 157.49, "guance": [272.88, 336.72], "mandibola": [279.65, 329.95], "largoNaso": 16.44, "largaBocca": 22.24, "giro": -3.8, "contrasto": 0.7},
+    "corpo": {"alto": 1.02, "largo": 0.96, "spalle": 0.99, "pancia": 0, "collo": 0.97},
+    "capelli": {"taglio": "ricci", "colore": "#3a2418", "spesso": 0.026, "gonfio": 0.016, "lungo": 0.1},
+    "pelle": "#cf9b80",
+    "abito": {"tipo": "seta", "giacca": "#17171b", "pantaloni": "#141418", "bordo": "#ff8a3a", "scarpe": "#0e0d0d"},
+    "occhiali": {"largo": 0.0245, "alto": 0.0182, "tondo": 0.011, "filo": 0.0019, "colore": "#1a1210", "cx": 0.0368, "cy": -0.0075}
+  },
+  "simone": {
+    "volto": {"foto": "img/simone.jpg", "occhi": [[285.19, 162.65], [314.61, 162.65]], "naso": [297.13, 183.29], "bocca": [297.87, 191.08], "mento": 216.02, "attaccatura": 130.9, "guance": [268.62, 331.18], "mandibola": [274.22, 325.58], "largoNaso": 15.87, "largaBocca": 21.48, "giro": 1.8, "contrasto": 0.75},
+    "corpo": {"alto": 1.03, "largo": 1.0, "spalle": 1.03, "pancia": 0.1, "collo": 1.02},
+    "capelli": {"taglio": "calvo", "colore": "#2a1c16", "spesso": 0.003},
+    "pelle": "#d8a895",
+    "abito": {"tipo": "seta", "giacca": "#1c1a24", "pantaloni": "#15141b", "bordo": "#a9a3c4", "scarpe": "#0e0d0d", "ricamo": "draghi", "cintura": "#2a2536", "fascia": 0.026},
+    "occhiali": {"largo": 0.0245, "alto": 0.0165, "tondo": 0.008, "filo": 0.0019, "colore": "#17110f", "cx": 0.0365, "cy": 0.001},
+    "barba": {"spesso": 0.005, "colore": "#2a1c16"}
+  },
+  "roberto": {
+    "volto": {"foto": "img/roberto.jpg", "occhi": [[259.59, 258.3], [321.51, 258.3]], "naso": [289.59, 302.99], "bocca": [289.65, 327.0], "mento": 365.98, "attaccatura": 205.23, "guance": [224.7, 356.4], "mandibola": [237.48, 343.62], "largoNaso": 36.36, "largaBocca": 47.17, "giro": -1.3, "contrasto": 0.7, "tinta": 0.75},
+    "corpo": {"alto": 1.0, "largo": 1.02, "spalle": 1.0, "pancia": 0.3, "collo": 1.02},
+    "capelli": {"taglio": "corto", "colore": "#77736b", "spesso": 0.008},
+    "pelle": "#c8977a",
+    "abito": {"tipo": "seta", "giacca": "#2f4a2a", "pantaloni": "#1c2a1b", "bordo": "#9fd07a", "scarpe": "#0e0d0d"},
+    "occhiali": {"largo": 0.0225, "alto": 0.0225, "tondo": 0.02, "filo": 0.0015, "colore": "#1c1a18", "cx": 0.0337, "cy": -0.004},
+    "barba": {"spesso": 0.008, "colore": "#8d8a82"}
+  },
+  "margherita": {
+    "volto": {"foto": "img/margherita.jpg", "occhi": [[248.0, 197], [312.0, 197]], "naso": [280, 234], "bocca": [280, 263], "mento": 305, "attaccatura": 141.13, "guance": [212.95, 347.05], "mandibola": [228.19, 331.81], "largoNaso": 34.54, "largaBocca": 56.89, "posa": {"vicino": [251.2, 200], "lontano": [312.6, 193.7], "naso": [295.5, 235], "bocca": [289.8, 264.3], "mento": [285.5, 303], "orecchio": [219, 238]}, "specchia": true, "contrasto": 0.85},
+    "corpo": {"alto": 0.95, "largo": 0.89, "spalle": 0.9, "pancia": 0, "collo": 0.86, "seno": 0.013, "braccia": 0.92},
+    "capelli": {"taglio": "lungo", "colore": "#2a1a13", "spesso": 0.012, "lungo": 0.14},
+    "pelle": "#d39d80",
+    "abito": {"tipo": "seta", "giacca": "#eee4d2", "pantaloni": "#d9cbb5", "bordo": "#ff9a3d", "scarpe": "#0e0d0d", "ricamo": "fiori"}
+  },
+  "raffaele": {
+    "volto": {"foto": "img/raffaele.jpg", "occhi": [[255.5, 258.7], [304.5, 258.7]], "naso": [280, 290], "bocca": [280, 313], "mento": 340, "attaccatura": 210.48, "guance": [227.11, 332.89], "mandibola": [236.44, 323.56], "largoNaso": 28.0, "largaBocca": 38.89, "posa": {"vicino": [297.2, 257.7], "lontano": [342.8, 259.8], "naso": [326.7, 290], "bocca": [318.7, 313.4], "mento": [316, 339], "orecchio": [241, 268]}, "specchia": true, "contrasto": 0.8},
+    "corpo": {"alto": 1.0, "largo": 1.02, "spalle": 1.02, "pancia": 0.25, "collo": 1.04},
+    "capelli": {"taglio": "corto", "colore": "#17110f", "spesso": 0.01},
+    "pelle": "#d49b7c",
+    "abito": {"tipo": "giubbotto", "giacca": "#454f2c", "pantaloni": "#23281c", "bordo": "#1c2015", "scarpe": "#15130f", "sotto": "#1d1f18"},
+    "occhiali": {"largo": 0.0235, "alto": 0.0125, "tondo": 0.005, "filo": 0.0019, "colore": "#4a1512", "cx": 0.034, "cy": -0.0015}
+  },
+  "luca": {
+    "volto": {"foto": "img/luca.jpg", "occhi": [[277.1, 217.8], [328.0, 217.8]], "naso": [302.9, 249.8], "bocca": [303.1, 269.8], "mento": 307.0, "attaccatura": 169.32, "guance": [247.61, 357.49], "mandibola": [258.92, 346.18], "largoNaso": 29.09, "largaBocca": 38.78, "contrasto": 0.65},
+    "corpo": {"alto": 1.03, "largo": 1.0, "spalle": 1.02, "pancia": 0, "collo": 1.0},
+    "capelli": {"taglio": "lungo", "colore": "#3a2417", "spesso": 0.013, "lungo": 0.24, "onda": 0.7},
+    "pelle": "#cb9471",
+    "abito": {"tipo": "seta", "giacca": "#17161a", "pantaloni": "#151419", "bordo": "#e6c25a", "scarpe": "#0e0d0d", "cintura": "#c9a24a", "fascia": 0.022},
+    "barba": {"spesso": 0.014, "colore": "#2a1911", "lungo": 0.05},
+    "corona": "#ffd24a"
+  },
+  "john": {
+    "volto": {"foto": "img/john.jpg", "occhi": [[291.2, 142.4], [316.3, 142.4]], "naso": [304.2, 160.2], "bocca": [304.6, 167.7], "mento": 183.0, "attaccatura": 116.1, "guance": [275.06, 332.44], "mandibola": [279.45, 328.05], "largoNaso": 15.94, "largaBocca": 19.92, "contrasto": 0.6, "tinta": 1},
+    "corpo": {"alto": 1.03, "largo": 1.2, "spalle": 1.1, "pancia": 1.0, "collo": 1.22},
+    "capelli": {"taglio": "calvo", "colore": "#8d8781", "spesso": 0.003},
+    "pelle": "#d59f86",
+    "abito": {"tipo": "gilet", "giacca": "#23272a", "pantaloni": "#1d2223", "bordo": "#3ee0c8", "scarpe": "#0e0d0d", "gilet": "#4f7a78"}
+  },
+  "antoldi": {
+    "volto": {"foto": "img/antoldi.jpg", "occhi": [[273.1, 178.3], [307.2, 178.3]], "naso": [289.9, 199.7], "bocca": [290.5, 212.6], "mento": 237.0, "attaccatura": 149.07, "guance": [254.97, 325.33], "mandibola": [262.55, 317.75], "largoNaso": 19.49, "largaBocca": 24.9, "contrasto": 0.7},
+    "corpo": {"alto": 1.0, "largo": 1.02, "spalle": 1.0, "pancia": 0.35, "collo": 1.0},
+    "capelli": {"taglio": "ricci", "colore": "#2a1c16", "spesso": 0.02, "gonfio": 0.012, "lungo": 0.1},
+    "pelle": "#c98f70",
+    "abito": {"tipo": "seta", "giacca": "#eeeae2", "pantaloni": "#d8d2c6", "bordo": "#1a1a1c", "scarpe": "#0e0d0d"},
+    "barba": {"spesso": 0.006, "colore": "#4a4039", "pizzo": true, "lungo": 0.012}
+  },
+  "arian": {
+    "volto": {"foto": "img/arian.jpg", "occhi": [[276.09, 221.5], [320.91, 221.5]], "naso": [297.1, 252.95], "bocca": [298.89, 266.01], "mento": 297.1, "attaccatura": 180.24, "guance": [252.97, 344.03], "mandibola": [263.64, 333.36], "largoNaso": 24.19, "largaBocca": 37.0, "giro": -14.5},
+    "corpo": {"alto": 0.96, "largo": 0.87, "spalle": 0.89, "pancia": 0, "collo": 0.86, "seno": 0.013, "braccia": 0.92},
+    "capelli": {"taglio": "lungo", "colore": "#2d1b14", "spesso": 0.014, "lungo": 0.26, "onda": 1},
+    "pelle": "#d39c80",
+    "abito": {"tipo": "seta", "giacca": "#c94a7a", "pantaloni": "#3a1a28", "bordo": "#ffb02e", "scarpe": "#0e0d0d"}
+  },
+  "margian": {
+    "volto": {"foto": "img/margian.jpg", "occhi": [[271.5, 189.1], [316.1, 189.1]], "naso": [296.1, 219.03], "bocca": [295.88, 234.93], "mento": 269.04, "attaccatura": 148.74, "guance": [247.78, 339.82], "mandibola": [258.4, 329.2], "largoNaso": 23.36, "largaBocca": 38.23, "contrasto": 0.9},
+    "corpo": {"alto": 0.96, "largo": 0.88, "spalle": 0.89, "pancia": 0, "collo": 0.86, "seno": 0.013, "braccia": 0.92},
+    "capelli": {"taglio": "lungo", "colore": "#120d0d", "spesso": 0.013, "lungo": 0.27},
+    "pelle": "#d2a287",
+    "abito": {"tipo": "seta", "giacca": "#241a2a", "pantaloni": "#17121b", "bordo": "#b04cff", "scarpe": "#0e0d0d", "ricamo": "draghi"},
+    "occhiali": {"largo": 0.0245, "alto": 0.0245, "tondo": 0.0245, "filo": 0.0012, "colore": "#b98d62", "cx": 0.0345, "cy": -0.0105}
+  },
+  "sonia": {
+    "volto": {"foto": "img/sonia.jpg", "occhi": [[262.96, 158.25], [301.14, 158.25]], "naso": [281.75, 184.35], "bocca": [281.45, 198.88], "mento": 228.95, "attaccatura": 126.74, "guance": [240.24, 323.86], "mandibola": [247.51, 316.59], "largoNaso": 21.21, "largaBocca": 30.3, "giro": -28.6, "contrasto": 0.8},
+    "corpo": {"alto": 0.95, "largo": 1.1, "spalle": 0.98, "pancia": 0.6, "collo": 0.95, "seno": 0.028, "braccia": 1.08},
+    "capelli": {"taglio": "ricci", "colore": "#20120e", "spesso": 0.028, "gonfio": 0.018, "lungo": 0.14},
+    "pelle": "#d59377",
+    "abito": {"tipo": "seta", "giacca": "#b01c26", "pantaloni": "#2a1013", "bordo": "#ffc95a", "scarpe": "#0e0d0d", "ricamo": "fiori"}
+  },
+  "wangting": {
+    "volto": {"foto": "img/wangting.jpg", "occhi": [[262.2, 155.5], [285.2, 155.5]], "naso": [272.77, 171.88], "bocca": [272.69, 182.68], "mento": 195.48, "attaccatura": 136.51, "guance": [249.6, 297.8], "mandibola": [255.44, 291.96], "largoNaso": 13.88, "largaBocca": 16.8, "giro": -1.5, "contrasto": 0.6, "tinta": 0.6},
+    "corpo": {"alto": 1.0, "largo": 1.04, "spalle": 1.0, "pancia": 0.1, "collo": 0.96},
+    "capelli": {"taglio": "calvo", "colore": "#b8b2a6", "spesso": 0.004},
+    "pelle": "#bd8f6d",
+    "abito": {"tipo": "kimono", "giacca": "#6a6454", "pantaloni": "#4a4538", "bordo": "#c9a24a", "scarpe": "#1a1510", "cintura": "#3a3326", "fascia": 0.04},
+    "barba": {"spesso": 0.005, "colore": "#c9c4b8", "pizzo": true, "lungo": 0.2},
+    "cappello": {"tipo": "basco", "colore": "#4b473c"}
+  },
+  "zhenglei": {
+    "volto": {"foto": "img/zhenglei.jpg", "occhi": [[252.65, 140.6], [285.15, 140.6]], "naso": [269.59, 160.51], "bocca": [270.88, 176.56], "mento": 194.43, "attaccatura": 110.68, "guance": [233.82, 303.98], "mandibola": [240.01, 297.79], "largoNaso": 19.61, "largaBocca": 24.77, "giro": 4.6, "contrasto": 0.75},
+    "corpo": {"alto": 1.0, "largo": 1.04, "spalle": 1.03, "pancia": 0.2, "collo": 1.05},
+    "capelli": {"taglio": "corto", "colore": "#120e0d", "spesso": 0.011},
+    "pelle": "#cf9b7c",
+    "abito": {"tipo": "seta", "giacca": "#f0ebe0", "pantaloni": "#e6e0d4", "bordo": "#b04cff", "scarpe": "#0e0d0d", "ricamo": "draghi"}
+  },
+  "liming": {
+    "volto": {"foto": "img/liming.jpg", "occhi": [[298.77, 159.1], [314.73, 159.1]], "naso": [307.04, 168.61], "bocca": [307.78, 175.97], "mento": 186.67, "attaccatura": 143.9, "guance": [289.52, 323.98], "mandibola": [292.56, 320.94], "largoNaso": 9.63, "largaBocca": 12.16, "giro": 5.0, "contrasto": 0.7},
+    "corpo": {"alto": 0.98, "largo": 1.0, "spalle": 1.0, "pancia": 0.15, "collo": 1.0},
+    "capelli": {"taglio": "corto", "colore": "#241d1a", "spesso": 0.007},
+    "pelle": "#c48a68",
+    "abito": {"tipo": "seta", "giacca": "#1c1c1f", "pantaloni": "#8f8b86", "bordo": "#d8412f", "scarpe": "#0e0d0d"},
+    "occhiali": {"largo": 0.0235, "alto": 0.0155, "tondo": 0.008, "filo": 0.0012, "colore": "#8a8a8e", "cx": 0.033, "cy": -0.003}
+  },
+  "federica": {
+    "volto": {"foto": "img/federica.jpg", "occhi": [[269.0, 213], [291.0, 213]], "naso": [280, 228], "bocca": [280, 237], "mento": 250, "attaccatura": 192.75, "guance": [258.0, 302.0], "mandibola": [263.59, 296.41], "largoNaso": 10.83, "largaBocca": 14.67, "posa": {"vicino": [495, 212.9], "lontano": [513.7, 213.5], "naso": [507.2, 228], "bocca": [505.7, 237], "mento": [502.9, 250], "orecchio": [459, 226]}, "contrasto": 0.6, "tinta": 0.8},
+    "corpo": {"alto": 0.95, "largo": 0.88, "spalle": 0.9, "pancia": 0, "collo": 0.86, "seno": 0.013, "braccia": 0.92},
+    "capelli": {"taglio": "coda", "colore": "#1e1411", "spesso": 0.009},
+    "pelle": "#d3a086",
+    "abito": {"tipo": "seta", "giacca": "#2a2138", "pantaloni": "#1a1524", "bordo": "#ffd24a", "scarpe": "#0e0d0d", "cintura": "#4a3a66", "fascia": 0.02}
+  },
+  "gatto": {
+    "volto": {"foto": "", "occhi": [[-31.5, 0], [31.5, 0]], "naso": [0, 48], "bocca": [0, 70], "mento": 110, "attaccatura": -56, "guance": [-67, 67], "mandibola": [-54, 54], "largoNaso": 36, "largaBocca": 48, "gatto": true},
+    "corpo": {"alto": 0.86, "largo": 1.22, "spalle": 0.98, "pancia": 1, "collo": 1.05},
+    "capelli": {"taglio": "calvo", "colore": "#c8922c", "spesso": 0.003},
+    "pelle": "#e0a63a",
+    "abito": {"tipo": "seta", "giacca": "#e0a63a", "pantaloni": "#d2952c", "bordo": "#c2181e", "scarpe": "#b67a1c", "cintura": "#c2181e", "fascia": 0.03},
+    "guantoni": "#e6ae42",
+    "metallo": true
+  },
+  "ombra": {
+    "volto": {"foto": "", "occhi": [[-31.5, 0], [31.5, 0]], "naso": [0, 48], "bocca": [0, 70], "mento": 110, "attaccatura": -56, "guance": [-67, 67], "mandibola": [-54, 54], "largoNaso": 36, "largaBocca": 48},
+    "corpo": {"alto": 1.02, "largo": 1.0, "spalle": 1.04, "pancia": 0, "collo": 1.0},
+    "capelli": {"taglio": "calvo", "colore": "#17151c", "spesso": 0.003},
+    "pelle": "#17151c",
+    "abito": {"tipo": "kimono", "giacca": "#1c1a24", "pantaloni": "#16141c", "bordo": "#8a5cff", "scarpe": "#0e0d0d", "cintura": "#8a5cff", "fascia": 0.03},
+    "cappello": {"tipo": "cappuccio", "colore": "#1c1a24"}
+  },
+  "pompeo": {
+    "volto": {"foto": "img/pompeo.jpg", "occhi": [[421.44, 301.85], [487.56, 301.85]], "naso": [466.43, 338.79], "bocca": [458.97, 373.0], "mento": 428.82, "attaccatura": 240.97, "guance": [385.23, 523.77], "mandibola": [397.82, 511.18], "largoNaso": 35.69, "largaBocca": 56.68, "giro": 7.2, "contrasto": 0.8},
+    "corpo": {"alto": 0.95, "largo": 0.88, "spalle": 0.9, "pancia": 0, "collo": 0.86, "seno": 0.013, "braccia": 0.92},
+    "capelli": {"taglio": "lungo", "colore": "#33211a", "spesso": 0.013, "lungo": 0.26, "onda": 0.8},
+    "pelle": "#d8a285",
+    "abito": {"tipo": "seta", "giacca": "#1b1820", "pantaloni": "#141218", "bordo": "#ff4fae", "scarpe": "#0e0d0d", "ricamo": "fiori", "cintura": "#c22f86", "fascia": 0.018}
+  },
+  "silvia": {
+    "volto": {"foto": "img/silvia.jpg", "occhi": [[416.67, 303.65], [481.73, 303.65]], "naso": [451.64, 343.23], "bocca": [452.45, 362.62], "mento": 418.21, "attaccatura": 241.69, "guance": [378.98, 519.42], "mandibola": [392.41, 505.99], "largoNaso": 37.17, "largaBocca": 55.76, "giro": 2.4, "contrasto": 0.8},
+    "corpo": {"alto": 0.95, "largo": 0.92, "spalle": 0.9, "pancia": 0, "collo": 0.86, "seno": 0.013, "braccia": 0.92},
+    "capelli": {"taglio": "lungo", "colore": "#251a18", "spesso": 0.016, "lungo": 0.17, "onda": 0.6},
+    "pelle": "#dba68e",
+    "abito": {"tipo": "giubbotto", "giacca": "#22a79c", "pantaloni": "#17706a", "bordo": "#bff7ef", "scarpe": "#e8f4f2", "sotto": "#12100f"}
+  }
+}

@@ -1,0 +1,15 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Prova statua</title><style>body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style>
+<script type="module">
+// Pagina di lavoro: la statua di Chen Wangting da quattro lati.
+import * as THREE from '../vendor/three180.js';
+import { apri } from '../smash/lottatore.js';
+import { bronzoAntico } from '../smash/arene/pezzi.js';
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; document.body.append(r.domElement);
+const s = new THREE.Scene(); s.background = new THREE.Color(0x9a948a); const env = new THREE.Scene(); env.background = new THREE.Color(0x9aa4b8); const q = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 3.6, 3), side: 2 })); q.position.set(6, 7, 6); q.lookAt(0, 0, 0); env.add(q); s.environment = new THREE.PMREMGenerator(r).fromScene(env, 0.04).texture; s.environmentIntensity = 0.7;
+const sole = new THREE.DirectionalLight(0xffe6c4, 3.4); sole.position.set(3, 4, 4); sole.castShadow = true; sole.shadow.mapSize.set(2048, 2048); sole.shadow.normalBias = 0.01; Object.assign(sole.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2 }); s.add(sole);
+const g = new THREE.Group(), m = bronzoAntico(); for (const p of Object.values((await apri('statua.bin')).pezzi)) { const o = new THREE.Mesh(p, m); o.castShadow = o.receiveShadow = true; g.add(o); } s.add(g);
+const cam = new THREE.PerspectiveCamera(28, 1, 0.05, 50); r.setScissorTest(true);
+/** guarda([[giro in gradi, quota mirata, distanza], ...]) */
+window.guarda = (v) => { const w = innerWidth / v.length; cam.aspect = w / innerHeight; cam.updateProjectionMatrix(); v.forEach(([a, y, d], i) => { r.setViewport(i * w, 0, w, innerHeight); r.setScissor(i * w, 0, w, innerHeight); g.rotation.y = -a * Math.PI / 180; cam.position.set(0, y + d * 0.05, d); cam.lookAt(0, y, 0); r.render(s, cam); }); };
+guarda([[0, 0.92, 4.2], [-35, 0.92, 4.2], [90, 0.92, 4.2], [180, 0.92, 4.2]]); document.title = 'pronta';
+</script>

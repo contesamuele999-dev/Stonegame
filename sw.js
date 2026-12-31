@@ -1,5 +1,5 @@
 /* Service worker: salva il gioco sul telefono per aprirlo anche senza internet. */
-const CACHE = 'stonetao-v54';
+const CACHE = 'stonetao-v55';
 const FILES = [
   "./",
   "index.html",
@@ -14,7 +14,6 @@ const FILES = [
   "audio.js",
   "voce.js",
   "net.js",
-  "vendor/three.min.js",
   "manifest.webmanifest",
   "img/adriano.jpg",
   "img/alessandro.jpg",
@@ -52,6 +51,8 @@ const FILES = [
   "img/margian.jpg",
   "img/sonia.jpg",
   "img/antoldi.jpg",
+  "img/pompeo.jpg",
+  "img/silvia.jpg",
   "img/retro.jpg",
   "img/samuele.jpg",
   "img/signorello.jpg",
@@ -60,6 +61,10 @@ const FILES = [
   "img/vittorio.jpg",
   "img/wangting.jpg",
   "img/zhenglei.jpg",
+  "img/arene/lancenigo.jpg",
+  "img/arene/priula.jpg",
+  "img/arene/liming.jpg",
+  "img/arene/chenjiagou.jpg",
   "img/volti/adriano.jpg",
   "img/volti/alessandro.jpg",
   "img/volti/andrea.jpg",
@@ -92,6 +97,8 @@ const FILES = [
   "img/volti/margian.jpg",
   "img/volti/sonia.jpg",
   "img/volti/antoldi.jpg",
+  "img/volti/pompeo.jpg",
+  "img/volti/silvia.jpg",
   "img/volti/samuele.jpg",
   "img/volti/signorello.jpg",
   "img/volti/strahinja.jpg",

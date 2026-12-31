@@ -1,0 +1,361 @@
+// Stone Temple Smash: il ciclo di gioco. Le regole stanno in regole.js, qui c'è tutto ciò che si vede e si sente.
+import * as THREE from '../vendor/three180.js';
+import { TICK, REG, PALCO, MOSSE, COMANDI, SCHEDE, MALANNI, creaPartita, passo, comandiIA, inAttesa, radice as origine } from './regole.js';
+import { caricaLottatore, liberaLottatore } from './lottatore.js';
+import { I, creaAnimatore } from './pose.js';
+import { creaArena, ARENE } from './arena.js';
+import { ENTRATE, creaEntrate, creaSegni } from './entrate.js';
+import { lettere, misuraArti, pennellata, scudo } from './comune.js';
+import { ALTRI } from './schede.js';
+import { creaComandi, LEGENDA, TASTI_VISTI } from './comandi.js';
+import { createPipeline } from './motore/render-pipeline.js';
+import { shared } from './motore/arena-shaders.js';
+import { createAura, createDust, createImpacts, createShards, createTrail, createWaves } from './motore/fx.js';
+
+const { min, max, abs, sin, cos, PI, hypot, random } = Math, damp = THREE.MathUtils.damp, lim = THREE.MathUtils.clamp;
+const TINTE = [0x5cc8ff, 0xff7a34, 0x8ee06a, 0xe58cff], ORO = 0xffc860, LIVELLI = ['facile', 'normale', 'difficile'];
+const suona = (n, k = 1) => window.Sound?.play(n, k), traccia = (t) => window.Sound?.setTrack(t);
+const TITOLI = {
+  samuele: 'Il Maestro della Videopatia', chen: 'Il Guardiano di Chenjiagou', elia: 'Il Perfezionista', andrea: 'La Calma Sovrastante',
+  strahinja: 'Il Tallone Confusionario', katya: 'Il Pennello che Colpisce', chicca: 'Il Ventaglio di Fuoco', niccolo: "L'Orso in Bianco",
+};
+for (const [id, r] of Object.entries(ALTRI)) TITOLI[id] = r[3];
+const EFFETTO = { ansia: 'Ansia', lento: 'Lento', muto: 'Senza speciali', confuso: 'Confuso', veleno: 'Dolori', fragile: 'Fragile', grinta: 'Grinta', tosto: 'Tosto', calma: 'Calma' };
+
+let aperto = null;
+/** Tasto "indietro" del telefono: vero se la partita va in pausa e si resta qui. */
+export const indietro = () => !!aperto?.indietro();
+export const prova = () => aperto?.prova;
+
+export async function apri({ chiudi }) {
+  if (aperto) return aperto;
+  const radice = document.createElement('div'); radice.className = 'sm'; radice.setAttribute('role', 'dialog'); radice.setAttribute('aria-label', 'Stone Temple Smash');
+  radice.innerHTML = `<canvas></canvas><div class="sm-etichette"></div><div class="sm-hud" hidden></div><div class="sm-grido" aria-live="polite"></div><div class="sm-mosse" aria-hidden="true"></div><div class="sm-mosse destra" aria-hidden="true"></div><div class="sm-carta" aria-hidden="true"></div><p class="sm-salta" hidden></p><div class="sm-attesa" role="status" hidden>Cambio arena…</div><div class="sm-aiuto" hidden></div>
+    <button type="button" class="sm-pausa" data-s="pausa" aria-label="Pausa" hidden>Ⅱ</button><div class="sm-pannello"><div class="sm-carico"><b>Stone Temple Smash</b><span lang="zh">石廟功夫</span><i><em></em></i><p>Preparo il campo…</p></div></div>
+    <div class="sm-gira"><b>Gira il telefono</b><p>Il combattimento si gioca in orizzontale.</p><button type="button" class="sm-b" data-s="esci">Torna al menu</button></div>`;
+  const stile = document.createElement('link'); stile.rel = 'stylesheet'; stile.href = new URL('./smash.css', import.meta.url).href;
+  const pronto = new Promise((ok) => { stile.onload = stile.onerror = ok; });
+  document.head.append(stile); document.body.append(radice); document.body.classList.add('st-open');
+  radice.style.setProperty('--pennello', pennellata());
+  const $ = (s) => radice.querySelector(s), colonne = radice.querySelectorAll('.sm-mosse'), salta = radice.querySelector('.sm-salta'), tela = $('canvas'), pann = $('.sm-pannello'), hud = $('.sm-hud'), grido = $('.sm-grido'), carta = $('.sm-carta'), etich = $('.sm-etichette'), aiuto = $('.sm-aiuto');
+  const barra = (k) => { const e = $('.sm-carico em'); if (e) e.style.transform = `scaleX(${k})`; };
+  const pref = { modo: 'cpu', livello: 'normale', squadra: [], quanti: 2, arena: 'tempio' }, TUTTI = Object.keys(SCHEDE);
+  try { Object.assign(pref, JSON.parse(localStorage.getItem('stt_smash') || '{}')); } catch { /* preferenze illeggibili: si riparte da quelle di base */ }
+  pref.squadra = [...new Set([...[pref.squadra].flat(), ...TUTTI])].filter((id) => SCHEDE[id]).slice(0, 4); // un posto a testa, mai due volte la stessa persona
+  if (![2, 3, 4].includes(pref.quanti)) pref.quanti = 2; if (!LIVELLI.includes(pref.livello)) pref.livello = 'normale'; if (!ARENE[pref.arena]) pref.arena = 'tempio';
+  const squadra = () => pref.squadra.slice(0, pref.quanti);
+
+  let chiuso = false, raf = 0, renderer, pipeline, arena, comandi, scena = new THREE.Scene(), attori = {}, posto = 0, PASSO = 2.9, INTRO = 7.3, entrate, segni;
+  const FERMI = 1.4; // dopo le entrate: tutti ai loro posti, poi si comincia
+  const libera = () => {
+    if (chiuso) return; chiuso = true; aperto = null; cancelAnimationFrame(raf); comandi?.libera(); document.removeEventListener('visibilitychange', nascosto); document.removeEventListener('keydown', saltaTasto); entrate?.libera();
+    for (const l of Object.values(attori)) liberaLottatore(l); arena?.libera(); pipeline?.composer.passes.forEach((p) => p.dispose?.()); pipeline?.composer.dispose();
+    scena.traverse((o) => { o.geometry?.dispose(); for (const m of [o.material ?? []].flat()) m.dispose(); }); renderer?.dispose(); renderer?.forceContextLoss();
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    radice.remove(); stile.remove(); document.body.classList.remove('st-open');
+  };
+  const esci = () => { libera(); chiudi(); };
+  const errore = (testo) => { pann.hidden = false; pann.innerHTML = `<div class="sm-carico"><b>Non si apre</b><p>${testo}</p><button type="button" class="sm-b sm-primario" data-s="esci">Torna al menu</button></div>`; };
+  const nascosto = () => { if (document.hidden && stato === 'gara') pausa(); };
+  const LARGO = 1.75; // distanza tra i lottatori nella schermata di scelta
+  let stato = 'carico', primaPausa = 'gara';
+
+  radice.addEventListener('click', (e) => { const b = e.target.closest('[data-s]'); if (b) { suona('tap'); azioni[b.dataset.s]?.(b.dataset.v, b); } else saltaEntrate(); });
+  /** Tocco, Invio o spazio: si va dritti al combattimento. */
+  const saltaEntrate = () => { if (stato === 'intro' && tScena < INTRO - FERMI) tScena = INTRO - FERMI; }, saltaTasto = (e) => { if (!e.repeat && (e.code === 'Enter' || e.code === 'Space')) saltaEntrate(); };
+  document.addEventListener('keydown', saltaTasto);
+  aperto = {
+    /** Tasto "indietro": in partita mette in pausa, altrimenti si esce. Vero se si resta qui. */
+    indietro() { if (stato === 'gara' || stato === 'intro') { pausa(); return true; } libera(); return false; }, chiudi: libera,
+    get prova() { return { partita, cam, stato, pipeline, renderer, attori, comandi, vai: (s) => { for (let k = 0; k < s * 60; k++) fotogramma(TICK); }, ferma: () => cancelAnimationFrame(raf) }; },
+  };
+  const azioni = {
+    esci, pausa: () => pausa(), riprendi: () => riprendi(), combatti: () => combatti(), rivincita: () => comincia(), menu: () => scelta(), mosse: () => elencoMosse(),
+    modo: (v) => { pref.modo = v; scelta(); }, livello: (v) => { pref.livello = v; scelta(); }, posto: (v) => { posto = +v; scelta(); }, arena: (v) => { pref.arena = v; scelta(); cambiaArena(); },
+    quanti: (v) => { pref.quanti = +v; posto = min(posto, pref.quanti - 1); disponi(); scelta(); }, chi: (v) => { const s = pref.squadra, k = s.indexOf(v); if (k >= 0) s[k] = s[posto]; s[posto] = v; disponi(); scelta(); }, chiudiMosse: () => (primaMosse === 'pausa' ? menuPausa() : scelta()),
+  };
+
+  await pronto;
+  try { renderer = new THREE.WebGLRenderer({ canvas: tela, antialias: false, powerPreference: 'high-performance' }); } catch { errore('Questo dispositivo non riesce a disegnare la scena 3D. Prova ad aggiornare il browser o ad attivare l\'accelerazione grafica.'); return aperto; }
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.3, 260), sole = new THREE.DirectionalLight(), leggera = matchMedia('(pointer: coarse)').matches;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  tela.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (!chiuso) { cancelAnimationFrame(raf); errore('La scheda grafica ha interrotto la scena. Riapri la modalità dal menu.'); } });
+  const misura = [0, 0];
+  const adatta = () => { const w = radice.clientWidth || 1, h = radice.clientHeight || 1; if (w === misura[0] && h === misura[1]) return; misura[0] = w; misura[1] = h; cam.aspect = w / h; cam.updateProjectionMatrix(); renderer.setSize(w, h, false); pipeline.composer.setSize(w, h); };
+
+  // ------------------------------------------------------------- stato di gioco
+  let partita = null, V = [], acc = 0, tempo = 0, tScena = 0, scossa = 0, bagliore = 0, colpoVisivo = 0, lento = 0, zoom = 0, ultimo = performance.now(), primaMosse = '';
+  const occhio = new THREE.Vector3(0, 2, 9), mira = new THREE.Vector3(0, 1.3, 0), vv = new THREE.Vector3(), fuoco = new THREE.Vector3();
+
+  // ------------------------------------------------------------- lottatori e luoghi: si scarica solo ciò che si sceglie
+  const inArrivo = {};
+  /** Scarica un lottatore, prepara i suoi materiali e lo tiene pronto. Chiamarla due volte non lo scarica due volte. */
+  const prendi = (id) => (attori[id] ? Promise.resolve(attori[id]) : (inArrivo[id] ??= (async () => {
+    try {
+      const l = await caricaLottatore(id); if (chiuso) { liberaLottatore(l); return null; }
+      l.arto = misuraArti(l); l.gruppo.visible = false; scena.add(l.gruppo); l.gruppo.visible = true; await renderer.compileAsync(l.gruppo, cam, scena).catch(() => {}); if (chiuso) { liberaLottatore(l); return null; }
+      l.gruppo.visible = false; return (attori[id] = l);
+    } finally { delete inArrivo[id]; }
+  })()));
+  let arenaPronta = null, lavoroArena = null;
+  /** Porta in scena il luogo scelto. Se nel frattempo si cambia idea, vince l'ultima scelta. */
+  const cambiaArena = () => (lavoroArena ??= (async () => {
+    try {
+      while (!chiuso && arenaPronta !== pref.arena) {
+        const id = pref.arena; $('.sm-attesa').hidden = false; await new Promise((ok) => setTimeout(ok, 40));
+        arena?.libera(); arena = null; arenaPronta = null; arena = await creaArena({ scene: scena, renderer, pipeline, leggera, id }); arenaPronta = id; if (chiuso) { arena.libera(); return; }
+        await renderer.compileAsync(scena, cam).catch(() => {});
+      }
+    } finally { lavoroArena = null; if (!chiuso) { $('.sm-attesa').hidden = true; pipeline.governor.settle(150); ultimo = performance.now(); } }
+  })());
+  const intoppo = (e) => { console.error('smash:', e); if (!chiuso) { stato = 'rotto'; errore('Non sono riuscito a scaricare la scena. Controlla la connessione e riprova.'); } };
+
+  let fx;
+  try {
+    pipeline = createPipeline({ renderer, scene: scena, camera: cam, sun: sole, size: [radice.clientWidth || 1, radice.clientHeight || 1], partenza: leggera ? 2 : 0 }); pipeline.sole = sole; adatta(); barra(0.1);
+    await new Promise((r) => setTimeout(r, 30)); // lascia disegnare la schermata di attesa
+    await cambiaArena(); barra(0.4);
+    let k = 0.4; await Promise.all(squadra().map(async (id) => { await prendi(id); barra(k += 0.4 / pref.quanti); }));
+    if (chiuso) return null;
+    fx = { schegge: createShards(scena), polvere: createDust(scena), lampi: createImpacts(scena, cam), onde: createWaves(scena), scie: TINTE.map(() => createTrail(scena)), aure: TINTE.map(() => createAura(scena)), scudi: TINTE.map((t) => scudo(scena, t)) };
+    segni = creaSegni(scena); entrate = creaEntrate({ scena, fx, segni, arena: () => arena, suona, trema: (k) => trema(k), lampo: (k) => { bagliore = max(bagliore, k); colpoVisivo = max(colpoVisivo, k * 0.6); } });
+  } catch (e) { console.error('smash:', e); if (!chiuso) errore('Non sono riuscito a scaricare la scena. Controlla la connessione e riprova.'); return aperto; }
+
+  const vista = (id, i, dir) => ({ id, l: attori[id] ?? null, anim: creaAnimatore(i * 1.3), ax: 0, ay: 0, x: 0, y: 0, giro: dir * 1.25, presi: 0, colpi: 0, lampo: 0, danno: 0 });
+  const finto = (dir) => ({ dir, stato: 'libero', t: 0, vx: 0, vy: 0, terra: true, tipo: '', stordito: 0, volo: 0, carica: 0 });
+  /** Schermata di scelta: i lottatori in fila, rivolti a chi guarda. Chi manca arriva appena scaricato. */
+  function disponi() {
+    partita = null; const s = squadra(), n = s.length;
+    V = s.map((id, i) => { const dir = i < n / 2 ? 1 : -1; return Object.assign(vista(id, i, dir), { finto: finto(dir), x: (i - (n - 1) / 2) * LARGO }); });
+    for (const id of s) if (!attori[id]) prendi(id).then((l) => { if (l && !partita) for (const v of V) if (v.id === id) v.l = l; }, intoppo);
+    if (leggera) for (const id in attori) if (!s.includes(id)) { liberaLottatore(attori[id]); delete attori[id]; } // sul telefono la memoria è poca
+  }
+
+  // ------------------------------------------------------------- schermate
+  const mostra = (html, classe) => { pann.hidden = false; pann.className = 'sm-pannello ' + classe; pann.innerHTML = html; pann.querySelector('.sm-primario')?.focus({ preventScroll: true }); };
+  const gruppo = (nome, chiave, voci) => `<div class="sm-gruppo" role="group" aria-label="${nome}">${voci.map(([v, t]) => `<button type="button" class="${pref[chiave] === v ? 'si' : ''}" aria-pressed="${pref[chiave] === v}" data-s="${chiave}" data-v="${v}">${t}</button>`).join('')}</div>`;
+  const umani = () => (pref.modo === 'due' && !comandi.conTocco ? 2 : 1), chiGioca = (i) => (umani() === 2 && i < 2 ? `Giocatore ${i + 1}` : i ? 'Computer' : 'Tu');
+  const targa = (id, i) => `<button type="button" class="sm-targa g${i}${i === posto ? ' si' : ''}" aria-pressed="${i === posto}" data-s="posto" data-v="${i}"><small>${chiGioca(i)}</small><b>${SCHEDE[id].nome}</b><span>${TITOLI[id]}</span><span class="sm-forza"><i style="--k:${SCHEDE[id].atk / 100}">Forza ${SCHEDE[id].atk}</i><i style="--k:${SCHEDE[id].def / 100}">Resistenza ${SCHEDE[id].def}</i></span></button>`;
+  const tasti = (due) => TASTI_VISTI[due ? 'due' : 'solo'].map((g, i) => `<div class="sm-tastiera g${i}">${g.map(([k, a]) => `<span><kbd>${k}</kbd>${a}</span>`).join('')}</div>`).join('');
+  function scelta() {
+    aiuto.hidden = true;
+    if (stato !== 'scelta') { stato = 'scelta'; hud.hidden = $('.sm-pausa').hidden = true; etich.innerHTML = ''; comandi.accendi(false); traccia('tempio'); fx.scie.forEach((x) => x.clear()); disponi(); }
+    try { localStorage.setItem('stt_smash', JSON.stringify(pref)); } catch { /* memoria piena o vietata: pazienza */ }
+    const due = umani() === 2, s = squadra(), f = document.activeElement, dove = pann.contains(f) && f.dataset.s ? `[data-s="${f.dataset.s}"]${f.dataset.v ? `[data-v="${f.dataset.v}"]` : ''}` : null;
+    const breve = (id) => { const [n, ...c] = SCHEDE[id].nome.split(' '); return c.length && TUTTI.find((o) => SCHEDE[o].nome.split(' ')[0] === n) !== id ? c.at(-1) : n; }; // due Lorenzo, tre Chen: dal secondo in poi il cognome
+    const scorso = pann.querySelector('.sm-lista')?.scrollLeft;
+    const ritratto = (id) => { const k = s.indexOf(id); return `<button type="button" class="${k >= 0 ? 'g' + k : ''}" aria-pressed="${k === posto}" data-s="chi" data-v="${id}"><img src="img/volti/${id}.jpg" alt=""><b>${breve(id)}</b>${k >= 0 ? `<i>${due && k < 2 ? 'G' + (k + 1) : k ? 'CPU' : 'TU'}</i>` : ''}</button>`; };
+    mostra(`<header><h2>Stone Temple Smash</h2><p>Colpisci per alzare la percentuale: più è alta, più si vola lontano. Chi cade fuori perde una vita, vince l'ultimo che resta.</p><button type="button" class="sm-x" data-s="esci" aria-label="Esci">✕</button></header>
+      <div class="sm-targhe" style="--n:${s.length};--l:${(LARGO * 100 / (0.536 * lontano() * cam.aspect)).toFixed(2)}vw">${s.map(targa).join('')}</div>
+      <div class="sm-lista" role="group" aria-label="Scegli il lottatore: ${chiGioca(posto)}">${TUTTI.map(ritratto).join('')}</div>
+      <div class="sm-riga"><div class="sm-luoghi" role="group" aria-label="Arena">${Object.entries(ARENE).map(([id, a]) => `<button type="button" class="${pref.arena === id ? 'si' : ''}" aria-pressed="${pref.arena === id}" data-s="arena" data-v="${id}" title="${a.dove}"><span lang="zh">${a.cinese}</span>${a.nome}</button>`).join('')}</div></div>
+      <footer>${gruppo('Quanti lottatori', 'quanti', [[2, '2'], [3, '3'], [4, '4 lottatori']])}${comandi.conTocco ? '' : gruppo('Modalità', 'modo', [['cpu', 'Da solo'], ['due', 'In due']])}${due && s.length === 2 ? '' : gruppo('Difficoltà', 'livello', [['facile', 'Facile'], ['normale', 'Normale'], ['difficile', 'Difficile']])}<button type="button" class="sm-b" data-s="mosse">Mosse e comandi</button><button type="button" class="sm-b sm-primario" data-s="combatti">Combatti!</button></footer>`, 'sm-scelta');
+    const lista = pann.querySelector('.sm-lista'), mio = lista.querySelector(`[data-v="${s[posto]}"]`); // la striscia resta dov'era; appena aperta mostra il lottatore scelto
+    lista.scrollLeft = scorso ?? mio.offsetLeft - lista.offsetLeft - lista.clientWidth / 2 + 31;
+    if (dove) pann.querySelector(dove)?.focus({ preventScroll: true });
+  }
+  function elencoMosse() {
+    primaMosse = stato; const m = (n) => `<b>${MOSSE[n].nome}</b> <span lang="zh">${MOSSE[n].cinese}</span>`, riga = (k, v) => `<tr><th>${k}</th><td>${v}</td></tr>`, C = COMANDI;
+    const speciali = [...new Set([...squadra(), ...TUTTI])].map((id) => { const s = SCHEDE[id].speciali; return `<section><h3>${SCHEDE[id].nome}</h3><table>${riga('Speciale', m(s.fermo))}${riga('Speciale + lato', m(s.lato))}${riga('Speciale + su', m(s.su))}${riga('Speciale + giù', m(s.giu))}</table></section>`; }).join('');
+    const tasti = [...(comandi.conTocco ? [['Tocco', 'Levetta a sinistra, pulsanti a destra']] : pref.modo === 'due' ? LEGENDA.due : LEGENDA.solo), ...LEGENDA.pad].map(([a, b]) => riga(a, b)).join('');
+    mostra(`<div class="sm-libro"><h2>Mosse e comandi</h2><div class="sm-colonne"><section><h3>Comandi</h3><table>${tasti}</table></section>${speciali}
+      <section><h3>Mosse di tutti</h3><table>${riga('Leggero', [C.leggero.fermo, 'jab2', 'jab3'].map(m).join('<br>'))}${riga('Leggero + lato', m(C.leggero.avanti))}${riga('Leggero + su', m(C.leggero.su))}${riga('Leggero + giù', m(C.leggero.giu))}${riga('In corsa', m('corsa'))}${riga('Forte', m(C.forte.fermo))}${riga('Forte + su', m(C.forte.su))}${riga('Forte + giù', m(C.forte.giu))}</table></section>
+      <section><h3>In aria</h3><table>${riga('Attacco', m(C.aria.fermo))}${riga('+ avanti', m(C.aria.avanti))}${riga('+ dietro', m(C.aria.dietro))}${riga('+ su', m(C.aria.su))}${riga('+ giù', m(C.aria.giu))}</table></section></div><button type="button" class="sm-b sm-primario" data-s="chiudiMosse">Chiudi</button></div>`, 'sm-velo');
+  }
+  const menuPausa = () => mostra('<div class="sm-menu"><h2>Pausa</h2><button type="button" class="sm-b sm-primario" data-s="riprendi">Riprendi</button><button type="button" class="sm-b" data-s="mosse">Mosse e comandi</button><button type="button" class="sm-b" data-s="rivincita">Ricomincia</button><button type="button" class="sm-b" data-s="menu">Cambia lottatori</button><button type="button" class="sm-b" data-s="esci">Esci</button></div>', 'sm-velo');
+  function pausa() {
+    if (stato === 'pausa') { riprendi(); return; }
+    if (stato === 'scelta') { esci(); return; }
+    if (stato !== 'gara' && stato !== 'intro') return;
+    primaPausa = stato; stato = 'pausa'; comandi.accendi(false); menuPausa();
+  }
+  function riprendi() { if (stato !== 'pausa') return; stato = primaPausa; pann.hidden = true; comandi.accendi(stato === 'gara'); radice.focus?.(); }
+
+  /** Aspetta che lottatori e arena siano arrivati, poi via. */
+  async function combatti() {
+    if (stato !== 'scelta') return; const b = pann.querySelector('[data-s="combatti"]'); if (b) { b.disabled = true; b.textContent = 'Arrivano…'; }
+    try { await Promise.all([cambiaArena(), ...squadra().map(prendi)]); } catch (e) { intoppo(e); return; }
+    if (!chiuso && stato === 'scelta') { if (arenaPronta === pref.arena && squadra().every((id) => attori[id])) comincia(); else { if (b) b.disabled = false; combatti(); } }
+  }
+  function comincia() {
+    if (comandi.conTocco && !document.fullscreenElement) radice.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+    const due = umani() === 2, ids = squadra(), n = ids.length; PASSO = [0, 0, 3.1, 2.75, 2.5][n]; INTRO = PASSO * n + FERMI; entrate.ferma(); colonne.forEach((c) => c.replaceChildren()); salta.textContent = comandi.conTocco ? 'Tocca per saltare' : 'Invio per saltare'; salta.hidden = false; grido.className = 'sm-grido';
+    partita = creaPartita({ lottatori: ids, vite: 3, seme: (random() * 1e9) | 0 }); partita.umani = due ? 2 : 1;
+    V = partita.lottatori.map((f, i) => Object.assign(vista(f.id, i, f.dir), { x: f.x, y: f.y, ax: f.x, ay: f.y }));
+    acc = lento = zoom = scossa = 0; tScena = 0; stato = 'intro'; pann.hidden = true; document.activeElement?.blur(); comandi.accendi(false, due ? 2 : 1); traccia('capopalestra'); fx.scie.forEach((s) => s.clear());
+    hud.innerHTML = partita.lottatori.map((f, i) => `<div class="sm-g g${i}"><img src="img/volti/${f.id}.jpg" alt=""><div><b>${SCHEDE[f.id].nome}</b><strong>0<sup>%</sup></strong><span class="sm-vite" aria-label="Vite"></span></div><em></em></div>`).join('');
+    hud.dataset.n = n; etich.innerHTML = ids.map((_, i) => `<span class="g${i}">${i < partita.umani ? (due ? 'G' + (i + 1) : 'TU') : 'CPU'}</span>`).join('');
+    partita.lottatori.forEach((_, i) => { V[i].hud = hud.children[i]; V[i].eti = etich.children[i]; scriviHud(i, true); }); hud.hidden = true; $('.sm-pausa').hidden = false; etich.hidden = true; aiuto.innerHTML = tasti(due); aiuto.hidden = true;
+  }
+  function scriviHud(i, tutto) {
+    const f = partita.lottatori[i], v = V[i], n = Math.floor(f.danno), segno = `${n}|${f.vite}|${f.potenziato}|${Object.keys(EFFETTO).filter((e) => f[e] > 0)}`; if (segno === v.segno && !tutto) return;
+    const s = v.hud.querySelector('strong'), su = n > v.danno; v.segno = segno; v.danno = n; s.firstChild.data = n; s.style.color = `hsl(${max(0, 46 - n * 0.36)} ${min(100, 20 + n)}% ${max(48, 92 - n * 0.3)}%)`;
+    if (su) { s.classList.remove('botta'); void s.offsetWidth; s.classList.add('botta'); }
+    v.hud.querySelector('.sm-vite').innerHTML = '<i></i>'.repeat(max(0, f.vite)); v.hud.querySelector('em').textContent = [f.potenziato && 'Potenziato', ...Object.keys(EFFETTO).map((e) => f[e] > 0 && EFFETTO[e])].filter(Boolean).slice(0, 3).join(' · '); v.hud.classList.toggle('fuori', f.vite <= 0);
+  }
+  const urla = (t, cl = '') => { grido.className = 'sm-grido'; void grido.offsetWidth; grido.innerHTML = `<div>${lettere(t)}</div>`; grido.className = 'sm-grido su ' + cl; };
+  /** Contatore dei colpi: il numero cresce e si scalda a ogni colpo. */
+  const conta = (n, i) => { grido.className = 'sm-grido'; void grido.offsetWidth; grido.style.setProperty('--k', min(1, (n - 3) / 7)); grido.innerHTML = `<div><b>${n}</b><small>colpi</small></div>`; grido.className = `sm-grido su conta g${i}`; };
+  /** Nome della mossa speciale: pennellata col colore di chi la fa, ideogrammi a timbro, nome lettera per lettera. */
+  function nomeMossa(i, n) {
+    const m = MOSSE[n], f = partita.lottatori[i], e = document.createElement('div'), lungo = m.nome.length, prima = colonne[i % 2].querySelector('.g' + i);
+    e.className = `sm-mossa g${i}`; e.style.setProperty('--fine', `${(0.05 + lungo * 0.016).toFixed(2)}s`);
+    e.innerHTML = `<span class="sm-tratto"></span><span class="sm-segni" lang="zh">${[...m.cinese].map((c, k) => `<i style="--i:${k}">${c}</i>`).join('')}</span><b>${lettere(m.nome)}</b>`;
+    e.addEventListener('animationend', (a) => { if (a.target === e) e.remove(); }); if (prima) prima.replaceWith(e); else colonne[i % 2].append(e);
+    segni.mostra(m.cinese[0], TINTE[i], f.x - f.dir * 0.5, f.y + 1.75, -0.9, 1.7, 0.8, 0.55);
+  }
+
+  // ------------------------------------------------------------- quello che succede
+  const centro = (f, h = 1.1) => ({ x: f.x, y: f.y + h, z: 0.25 }), pav = (f) => ({ x: f.x, y: f.y, z: 0 });
+  const polvere = (f, n, o) => fx.polvere.burst(pav(f), arena.polvere, n, o);
+  const trema = (k) => { scossa = max(scossa, k); };
+  function evento(e) {
+    const f = partita.lottatori[e.i], v = V[e.i], T = TINTE[e.i];
+    switch (e.tipo) {
+      case 'mossa': v.presi++; if (Object.values(SCHEDE[f.id].speciali).includes(f.mossa)) nomeMossa(e.i, f.mossa); suona('whoosh', 0.35); break;
+      case 'salto': suona('jump', 0.4); if (e.doppio) fx.onde.burst(pav(f), T, { from: 0.2, to: 0.9, height: 0.25, duration: 0.3 }); else polvere(f, 7, { speed: 1.6, size: 0.5 }); break;
+      case 'schivata': suona('dodge', 0.6); if (f.terra) polvere(f, 6, { speed: 1.5, size: 0.5 }); break;
+      case 'rilascio': suona('whoosh', 1); if (e.carica > REG.carica * 0.4) { trema(0.12); fx.onde.burst(pav(f), T, { from: 0.3, to: 1.8, height: 0.5, duration: 0.35 }); } break;
+      case 'potenziato': suona('buff'); fx.onde.burst(pav(f), ORO, { from: 0.4, to: 2.4, height: 2.4, duration: 0.7 }); arena.impatto(f.x, f.y + 1, ORO, 0.8); bagliore = 0.4; break;
+      case 'onda': suona('crash'); trema(0.55); fx.onde.burst({ x: e.x, y: e.y, z: 0 }, ORO, { from: 0.4, to: 3.4, height: 1, duration: 0.5 }); fx.polvere.burst({ x: e.x, y: e.y, z: 0 }, arena.polvere, 34, { speed: 6, size: 1.2 }); arena.impatto(e.x, e.y, ORO, 1.3); break;
+      case 'fendente': if (e.lampo) { suona('magic', 0.8); const p = { x: f.x + f.dir * 1.2, y: f.y + 1.3, z: 0.2 }; fx.lampi.burst(p, 0xbfe9ff, 1.6); fx.onde.burst({ x: f.x + f.dir * 0.5, y: f.y + 1.3, z: 0 }, 0x9fe0ff, { from: 0.15, to: 1.1, height: 1.7, duration: 0.4, dir: { x: f.dir, y: 0, z: 0 } }); arena.impatto(p.x, p.y, 0x9fe0ff, 0.8); } else if (e.forte) suona('whoosh', 0.9); break;
+      case 'colpo': {
+        const p = { x: e.x, y: e.y, z: 0.35 }, k = lim(e.danno / 18 + e.kb / 130, 0.35, 2.2), tinta = TINTE[e.da]; v.colpi++; v.lampo = min(1, 0.45 + k * 0.3); if (V[e.da]) V[e.da].l.stato.uAcceso.value = 0;
+        fx.lampi.burst(p, tinta, k * 1.25); fx.schegge.burst(p, k > 1 ? ORO : tinta, Math.round(5 + k * 12), 0.6 + k * 0.4); trema(0.1 + k * 0.28); bagliore = max(bagliore, k * 0.16);
+        if (k > 0.9) { colpoVisivo = max(colpoVisivo, min(1, k * 0.5)); arena.impatto(e.x, e.y, tinta, min(1.5, k * 0.8)); const a = (e.ang ?? 40) * PI / 180, d = (e.dir ?? Math.sign(f.x - partita.lottatori[e.da].x)) || 1; fx.onde.burst(p, tinta, { from: 0.15, to: 1.1 * k, height: 1.6 * k, duration: 0.35, dir: { x: cos(a) * d, y: sin(a), z: 0.001 } }); }
+        suona(e.forte ? 'bighit' : 'hit', min(1, 0.5 + k * 0.4)); if (k > 1 && comandi.conTocco) window.Sound?.buzz(25);
+        if (e.letale) { lento = 0.55; zoom = 1; colpoVisivo = 1; fuoco.set(e.x, e.y, 0); }
+        if (e.combo > 2) conta(e.combo, e.da); break;
+      }
+      case 'parata': suona('shield', 1); fx.lampi.burst(centro(f), 0xffffff, 1.4, true); trema(0.2); urla('Parata perfetta', 'piccolo oro'); break;
+      case 'guardia': suona('shield', 0.5); fx.scudi[e.i].material.uniforms.uBotta.value = 1; break;
+      case 'corazza': suona('bump'); fx.lampi.burst(centro(f), ORO, 0.8, true); break;
+      case 'effetto': { const male = MALANNI.includes(e.nome), c = male ? 0xb48cff : e.nome === 'calma' ? 0x8fe8d0 : ORO; suona(male ? 'stun' : 'buff', 0.8); fx.onde.burst(pav(f), c, { from: 0.25, to: 1.3, height: male ? 0.7 : 1.9, duration: 0.5 }); break; }
+      case 'muto': suona('shield', 0.4); if (e.i < partita.umani) urla('Speciali bloccate', 'piccolo'); break;
+      case 'veleno': v.lampo = max(v.lampo, 0.25); fx.schegge.burst(centro(f), 0x9be05a, 5, 0.5); break;
+      case 'stordito': suona('stun'); fx.lampi.burst(centro(f, 1.9), ORO, 0.9, true); break;
+      case 'prodigio': window.Sound?.prodigy?.(); urla('Prodigio!', 'piccolo oro'); break;
+      case 'scudoRotto': suona('glass'); fx.schegge.burst(centro(f), T, 40, 1.3); fx.lampi.burst(centro(f), T, 2); trema(0.5); urla('Guardia spezzata', 'piccolo'); break;
+      case 'atterra': polvere(f, e.forte ? 22 : 8, e.forte ? { speed: 4.5, size: 1.1 } : { speed: 1.8, size: 0.55 }); if (e.forte) { suona('bump'); trema(0.3); } break;
+      case 'caduto': case 'bordo': suona('tap', 0.5); break;
+      case 'fuori': {
+        suona('ko'); trema(1); if (!e.vite && e.i < partita.umani && L_vivi() > 1) setTimeout(() => { if (stato === 'gara') urla('Eliminato', 'piccolo'); }, 900); bagliore = 0.6; colpoVisivo = 0.8; const d = { x: -Math.sign(e.x) * (abs(e.x) > 16 ? 1 : 0.15), y: e.y < -5 ? 1 : e.y > 12 ? -1 : 0.12, z: 0.001 }, p = { x: lim(e.x, -15, 15), y: lim(e.y, -5, 12), z: 0 };
+        for (const [a, b, h] of [[0.5, 3, 16], [0.3, 1.5, 24]]) fx.onde.burst(p, a > 0.4 ? T : 0xffffff, { from: a, to: b, height: h, duration: 0.9, dir: d });
+        fx.lampi.burst(p, T, 5); fx.schegge.burst(p, T, 50, 1.8); if (e.vite > 0) urla('Fuori!', 'g' + e.i); if (comandi.conTocco) window.Sound?.buzz(80); break;
+      }
+      case 'rientro': suona('magic', 0.6); v.ax = v.x = f.x; v.ay = v.y = f.y; break;
+      case 'fine': stato = 'fine'; tScena = 0; lento = 1.4; comandi.accendi(false); etich.hidden = $('.sm-pausa').hidden = true; urla('Fine!'); break;
+    }
+  }
+
+  const L_vivi = () => partita.lottatori.filter((f) => f.vite > 0).length;
+  function unPasso() {
+    const L = partita.lottatori; L.forEach((f, i) => { V[i].ax = f.x; V[i].ay = f.y; V[i].primaStato = f.stato; });
+    const gioca = stato === 'gara', c = L.map((f, i) => (!gioca ? {} : i < partita.umani ? comandi.leggi(i) : comandiIA(partita, i, pref.livello)));
+    for (const e of passo(partita, c)) evento(e);
+    L.forEach((f, i) => { if (V[i].primaStato === 'steso' && f.stato === 'atterraggio') f.primaSteso = true; else if (f.stato !== 'atterraggio') f.primaSteso = false; if (hypot(f.x - V[i].ax, f.y - V[i].ay) > 1.6) { V[i].ax = f.x; V[i].ay = f.y; } });
+  }
+
+  // ------------------------------------------------------------- camera
+  const vai = new THREE.Vector3(), vMira = new THREE.Vector3();
+  /** Distanza della camera nella schermata di scelta: ci devono stare tutti, in piedi e in larghezza. */
+  const lontano = () => max(6.6, (pref.quanti * LARGO + 1.2) / (0.536 * cam.aspect));
+  function regia(dt) {
+    let presa = 5, fov = 30; const stretto = cam.aspect < 1.9 ? 1 : 0.94;
+    if (stato === 'scelta' || !partita) { const t = tempo * 0.16; const d = lontano(); vai.set(sin(t) * 0.45, 1.25 + sin(t * 1.7) * 0.05, d); vMira.set(0, d * 0.09, 0); presa = 3; } else if (stato === 'intro' || (stato === 'pausa' && primaPausa === 'intro')) {
+      const i = Math.floor(tScena / PASSO);
+      if (i < partita.lottatori.length) { // largo per l'entrata, poi stretto sul saluto
+        const s = partita.lottatori[i].dir, t = tScena - i * PASSO, k = THREE.MathUtils.smoothstep(t, ENTRATE[V[i].id].colpo - 0.05, ENTRATE[V[i].id].colpo + 0.5), stretta = max(1, 1.7 / cam.aspect);
+        vai.set(s * (1.1 - k * 0.45 + t * 0.05), 1.15 + k * 0.4, (5.6 - k * 2.55 - t * 0.06) * stretta); vMira.set(s * k * 0.34, 1.32 + k * 0.06, 0); if (V[i].taglio !== true) { V[i].taglio = true; occhio.copy(vai); mira.copy(vMira); } presa = 8;
+      } else { generale(); if (!partita.larga) { partita.larga = true; occhio.copy(vai); occhio.z += 3; mira.copy(vMira); } presa = 4.5; }
+    } else if (stato === 'fine' && tScena > 1.5) { const f = V[partita.vincitore], s = partita.lottatori[partita.vincitore].dir; vai.set(f.x + s * (0.5 + tScena * 0.04), f.y + 1.6, max(3, 4.3 / cam.aspect)); vMira.set(f.x, f.y + 1.18, 0); presa = 2.6; } else generale();
+    function generale() {
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      partita.lottatori.forEach((f, i) => { if (inAttesa(f)) return; const x = lim(V[i].x + f.vx * 0.12, -14, 14), y = lim(V[i].y, -4.5, 11); x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y); });
+      if (x0 > x1) { x0 = -3; x1 = 3; y0 = 0; y1 = 1; }
+      const k = Math.tan((fov / 2) * PI / 180), largo = (x1 - x0) / 2 + 1.9, alto = (y1 - y0 + 4.6) / 2, d = lim(max(largo / (k * cam.aspect), alto / k) * stretto, 8.2, 28);
+      const cx = lim((x0 + x1) / 2, -9, 9), cy = lim((y0 + y1) / 2 + 0.95, -2, 9); vai.set(cx * 0.94, cy + 0.35 + d * 0.06, d); vMira.set(cx, cy + d * 0.008, 0);
+      if (zoom > 0.02) { vai.lerp(vv.set(fuoco.x, fuoco.y + 0.4, 7.4), zoom * 0.6); vMira.lerp(fuoco, zoom * 0.6); presa = 9; }
+    }
+    for (const k of ['x', 'y', 'z']) { occhio[k] = damp(occhio[k], vai[k], presa, dt); mira[k] = damp(mira[k], vMira[k], presa * 1.15, dt); }
+    const s = scossa * scossa * 0.22 * min(1.6, occhio.z / 9); cam.position.set(occhio.x + sin(tempo * 71) * s, occhio.y + sin(tempo * 83 + 1) * s, occhio.z);
+    cam.fov = fov; cam.lookAt(mira.x + sin(tempo * 67) * s * 0.5, mira.y + sin(tempo * 59 + 2) * s * 0.5, 0); cam.rotateZ(sin(tempo * 53) * s * 0.04); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  }
+
+  // ------------------------------------------------------------- lottatori a schermo
+  function anima(dt, a) {
+    V.forEach((v, i) => {
+      if (!v.l) return; // sta ancora arrivando
+      const inScena = partita && (stato === 'intro' || (stato === 'pausa' && primaPausa === 'intro')), turno = inScena ? tScena - i * PASSO : 0, solo = inScena && tScena < PASSO * V.length;
+      const arriva = solo && turno >= 0 && turno < PASSO ? entrate.stato(v.id, turno, partita.lottatori[i].dir) : null; let forza;
+      const f = v.finto ?? (arriva ? Object.assign(finto(partita.lottatori[i].dir), { scudo: REG.scudo }, arriva) : partita.lottatori[i]), g = v.l.gruppo, fermo = f.fermo > 0;
+      if (solo) { v.x = arriva?.x ?? 0; v.y = arriva?.y ?? 0; } else if (partita) { v.x = v.ax + (f.x - v.ax) * a; v.y = v.ay + (f.y - v.ay) * a; }
+      const visto = v.finto || (solo ? turno >= 0 && turno < PASSO : !inAttesa(f)); g.visible = !!visto;
+      if (solo) { if (!arriva) { v.saluto ??= turno; forza = 'saluto'; f.tScena = turno - v.saluto; } } else if (stato === 'fine' && i === partita.vincitore && f.terra && tScena > 1.2) { forza = 'vittoria'; f.tScena = tScena - 1.1; }
+      f.presiId = v.presi; f.colpoId = v.colpi; f.resto = fermo ? 0 : a;
+      const verso = v.finto ? 0.62 : forza === 'saluto' ? 0.42 : forza === 'vittoria' ? 0.35 : 1.25; v.giro = damp(v.giro, f.dir * verso, 17, dt);
+      const tr = fermo && f.stato === 'colpito' ? sin(tempo * 190) * 0.035 : 0;
+      g.position.set(v.x + tr, v.y, 0); g.rotation.y = v.giro;
+      if (!visto) { fx.scie[i].update(null, 0, dt); fx.scudi[i].visible = false; fx.aure[i].update(g.position, 0, 0, 0, 0, tempo, dt); return; }
+      v.l.applica(v.anim.passo(f, fermo ? 0 : dt, forza), I, fermo ? 0 : dt, { x: 0, y: f.vy, z: f.vx * f.dir });
+      // rientro: il corpo pulsa finché non si può colpire
+      v.lampo = damp(v.lampo, 0, 13, dt); const inv = f.inv > 0 && f.stato !== 'schivata' && f.stato !== 'bordo' ? 0.18 + 0.16 * sin(tempo * 16) : 0;
+      v.l.stato.uAcceso.value = max(v.lampo, inv, f.carica > 0 ? 0.12 + 0.12 * sin(tempo * 40) : 0); v.l.stato.uLampo.value.setHex(f.carica > 0 ? ORO : 0xffffff);
+      const mossa = f.stato === 'mossa' ? MOSSE[f.mossa] : null; let ossa = null;
+      if (mossa) mossa.colpi.forEach((h, n) => { if (!mossa.dona && f.t >= h.da - 4 && f.t <= h.a + 1) { let o = v.l.arto[origine(f.mossa)][n]; if (f.dir < 0) o = o.slice(0, -1) + (o.endsWith('L') ? 'R' : 'L'); ossa = [v.l.ossa[(o.startsWith('mano') ? 'avambraccio' : 'stinco') + o.slice(-1)], v.l.ossa[o]]; } });
+      if (v.l.arnese) v.l.arnese.visible = !!mossa?.arnese;
+      if (ossa) g.updateMatrixWorld(true); fx.scie[i].update(ossa, f.potenziato ? ORO : TINTE[i], fermo ? 0 : dt);
+      const carica = f.carica > 0 ? min(1, f.carica / REG.carica) : 0, qi = !!mossa && (origine(f.mossa) === 'addestramento' || !!mossa.dona), addosso = f.calma > 0 ? 0x8fe8d0 : f.grinta > 0 || f.tosto > 0 ? 0xffa040 : f.veleno > 0 ? 0x9be05a : f.confuso > 0 || f.ansia > 0 || f.muto > 0 ? 0xb48cff : 0; fx.aure[i].update(g.position, v.y, carica > 0 ? 0.35 + carica * 0.65 : qi && !solo ? 0.9 : f.potenziato ? 0.4 : solo && turno > ENTRATE[v.id].colpo ? 0.85 - 0.45 * min(1, turno - ENTRATE[v.id].colpo) : addosso ? 0.3 : 0, qi ? min(1, f.t / 44) : carica, solo ? ENTRATE[v.id].colore : carica || qi || f.potenziato ? ORO : addosso || TINTE[i], tempo, dt);
+      const s = fx.scudi[i], u = s.material.uniforms, su = f.stato === 'guardia'; u.uK.value = damp(u.uK.value, su ? 1 : 0, 22, dt); u.uBotta.value = damp(u.uBotta.value, 0, 9, dt); s.visible = u.uK.value > 0.02; s.position.set(v.x, v.y + 0.95, 0); s.scale.setScalar(0.62 + 0.55 * lim(f.scudo / REG.scudo, 0, 1));
+      if (f.stato === 'colpito' && f.volo > 14 && dt > 0 && random() < 0.6) fx.polvere.burst({ x: v.x, y: v.y + 0.6, z: 0 }, 0xe8d8c8, 1, { speed: 0.6, size: 0.8, ring: 0.4, duration: 0.7 });
+      if (f.corre && f.terra && dt > 0 && random() < 0.12) polvere(f, 1, { speed: 1, size: 0.45, ring: 0.3, dir: { x: -f.dir, z: 0 } });
+    });
+    for (const id in attori) if (!V.some((v) => v.id === id)) attori[id].gruppo.visible = false;
+    for (let i = V.length; i < TINTE.length; i++) { fx.scie[i].update(null, 0, dt); fx.scudi[i].visible = false; fx.aure[i].update(vv.set(0, -50, 0), 0, 0, 0, 0, tempo, dt); }
+  }
+  function etichette() {
+    if (!partita || etich.hidden) return;
+    partita.lottatori.forEach((f, i) => { const v = V[i], e = v.eti; if (inAttesa(f)) { e.style.opacity = 0; return; } vv.set(v.x, v.y + 2.12, 0).project(cam); e.style.opacity = 1; e.style.transform = `translate(${lim((vv.x * 0.5 + 0.5) * misura[0], 26, misura[0] - 26).toFixed(1)}px,${lim((0.5 - vv.y * 0.5) * misura[1], 24, misura[1] - 90).toFixed(1)}px) translate(-50%,-100%)`; });
+  }
+
+  function fotogramma(dt) {
+    const fermo = stato === 'pausa', d0 = fermo ? 0 : dt; adatta(); comandi.aggiorna();
+    lento = max(0, lento - d0); const dg = d0 * (lento > 0 ? 0.2 : 1); tempo += dg;
+    if (stato === 'intro') {
+      const p = tScena; tScena += d0; const passa = (t) => p < t && tScena >= t;
+      for (let i = 0; i < partita.lottatori.length; i++) {
+        const id = partita.lottatori[i].id; if (passa(PASSO * i) || (i === 0 && p === 0)) { entrate.inizia(id, partita.lottatori[i].dir); carta.className = 'sm-carta'; }
+        if (passa(PASSO * i + ENTRATE[id].colpo)) { carta.className = 'sm-carta'; void carta.offsetWidth; carta.style.setProperty('--c', '#' + ENTRATE[id].colore.toString(16).padStart(6, '0')); carta.innerHTML = `<span class="sm-tratto"></span><b>${lettere(SCHEDE[id].nome)}</b><small>${TITOLI[id]}</small>`; carta.className = `sm-carta su g${i}`; }
+      }
+      if (passa(PASSO * partita.lottatori.length)) { entrate.ferma(); carta.className = 'sm-carta'; salta.hidden = true; for (const v of V) v.anim.passo(finto(1), 1); }
+      if (passa(INTRO - FERMI + 0.1)) { hud.hidden = etich.hidden = false; aiuto.hidden = comandi.conTocco; }
+      if (tScena >= INTRO) { stato = 'gara'; hud.hidden = etich.hidden = false; comandi.accendi(true); urla('Combatti!'); suona('event'); if (document.hidden) pausa(); }
+    } else if (stato === 'fine') { const p = tScena; tScena += d0; if (p < 1.5 && tScena >= 1.5) { hud.hidden = true; const mio = partita.vincitore < partita.umani; traccia(mio ? 'vittoria' : 'tempio'); if (!mio) suona('lose'); } if (p < 3.1 && tScena >= 3.1) finale(); }
+    let a = 1;
+    if (partita && (stato === 'gara' || stato === 'fine')) { const /* senza più giocatori in campo si va svelti */ guarda = stato === 'gara' && partita.lottatori.slice(0, partita.umani).every((f) => f.vite <= 0); acc = min(acc + dg * (guarda ? 2.5 : 1), 0.1); while (acc >= TICK) { acc -= TICK; unPasso(); } a = acc / TICK; partita.lottatori.forEach((_, i) => scriviHud(i)); if (partita.t > 20 * 60 || partita.finita) aiuto.hidden = true; }
+    scossa = damp(scossa, 0, 6, d0); zoom = lento > 0 ? 1 : damp(zoom, 0, 4, d0); bagliore = damp(bagliore, 0, 7, d0); colpoVisivo = damp(colpoVisivo, 0, 8, d0);
+    regia(d0); anima(dg, a); arena?.aggiorna(dg, tempo); fx.schegge.update(dg); fx.polvere.update(dg); fx.lampi.update(dg); fx.onde.update(dg); segni?.aggiorna(dg); entrate?.aggiorna(d0, partita && stato === 'intro' && tScena < PASSO * V.length ? tScena % PASSO : null, tempo); etichette();
+    const g = pipeline.grade.uniforms; g.uTime.value = tempo; g.uImpact.value = colpoVisivo; pipeline.volume.uniforms.uTime.value = tempo; pipeline.bloom.strength = (arena?.bloom ?? 0.3) + bagliore;
+    shared.uPunti.value = renderer.domElement.height / 1080;
+    if (colpoVisivo > 0.02 && partita) { vv.copy(fuoco).project(cam); g.uCenter.value.set(lim(vv.x * 0.5 + 0.5, 0, 1), lim(vv.y * 0.5 + 0.5, 0, 1)); }
+    pipeline.composer.render(dt);
+  }
+  function finale() {
+    const L = partita.lottatori, f = L[partita.vincitore], io = partita.umani === 2 ? '' : partita.vincitore === 0 ? 'Hai vinto' : 'Hai perso', m = Math.floor(partita.t / 3600), s = Math.floor(partita.t / 60) % 60;
+    const punti = L.length === 2 ? `${f.kos} a ${L[1 - f.i].kos}` : 'Fuori dal campo: ' + [...L].sort((a, b) => b.kos - a.kos).map((q) => `${q.nome.split(' ')[0]} ${q.kos}`).join(', ');
+    mostra(`<div class="sm-esito g${partita.vincitore}"><small>${io || 'Vince'}</small><h2>${SCHEDE[f.id].nome}</h2><p>${f.vite} ${f.vite === 1 ? 'vita rimasta' : 'vite rimaste'} · ${punti} · ${m}:${String(s).padStart(2, '0')}</p><div><button type="button" class="sm-b sm-primario" data-s="rivincita">Rivincita</button><button type="button" class="sm-b" data-s="menu">Cambia lottatori</button><button type="button" class="sm-b" data-s="esci">Esci</button></div></div>`, 'sm-finale');
+  }
+  function giro(ora) {
+    raf = requestAnimationFrame(giro); const dt = (ora - ultimo) / 1000; ultimo = ora;
+    if (dt <= 0) return; adatta(); if (leggera && innerHeight > innerWidth) { if (stato === 'gara') pausa(); return; } // telefono in verticale: si aspetta che venga girato
+    fotogramma(min(dt, 0.1)); pipeline.governor.sample(dt);
+  }
+
+  comandi = creaComandi(radice, { pausa, conferma: () => (pann.hidden ? saltaEntrate() : pann.querySelector('.sm-primario')?.click()) });
+  document.addEventListener('visibilitychange', nascosto);
+  // prima di mostrare la scena si compilano i materiali: niente scatti al primo colpo
+  try { disponi(); regia(1); anima(0.016, 1); barra(0.85); await renderer.compileAsync(scena, cam); } catch (e) { console.warn('smash: compilazione', e); }
+  if (chiuso) return null;
+  stato = 'pronto'; fotogramma(0.016); barra(1); scelta(); occhio.copy(vai); mira.copy(vMira); window.Sound?.unlock(); pipeline.governor.settle(150); ultimo = performance.now(); raf = requestAnimationFrame(giro);
+  return aperto;
+}

@@ -5,6 +5,16 @@
  */
 window.NOVITA = [
   {
+    data: '2026-12-31',
+    titolo: 'Grafica nuova e Stone Temple Smash',
+    testo: [
+      'Le sfide con le carte hanno una grafica tutta nuova: personaggi scolpiti uno per uno sulle carte, mosse di Kung Fu vere con il loro nome cinese, ingressi in campo con il saluto, tecniche di coppia, fusioni e armi in mano. Vale ovunque: contro il computer, in due, online e nella Modalità Storia.',
+      'Nuova modalità Stone Temple Smash: un picchiaduro di Kung Fu con tutte le carte, da 2 a 4 lottatori. Ogni colpo alza la percentuale dell\'avversario: più è alta, più vola lontano. Tre vite a testa. Contro il computer, oppure in due sullo stesso computer con tastiera o joystick. Sul telefono si gioca in orizzontale.',
+      'Quattro arene: il tempio, la palestra di Lancenigo, la piazza di Chenjiagou con la statua di Chen Wangting e il parco inglese sotto la pioggia.',
+      'Due carte nuove: Sara Pompeo (Social Attack, Foto-proiezione) e Silvia Bonsembiante (Fuga dall\'Istruttore, Abbinata Ciana).',
+    ],
+  },
+  {
     data: '2026-12-22',
     titolo: 'Difficoltà della storia e Mario Antoldi',
     testo: [
