@@ -1,6 +1,7 @@
 // Controlla le regole del picchiaduro (smash/regole.js) senza grafica. Uso: node tools/test-smash.mjs
 import assert from 'node:assert/strict';
 import { EFFETTI, MOSSE, PALCO, REG, SCHEDE, comandiIA, creaPartita, forzaVolo, passo } from '../smash/regole.js';
+import { codifica, creaDuello, decodifica } from '../smash/rete.js';
 
 const prove = [];
 const prova = (nome, f) => prove.push([nome, f]);
@@ -225,6 +226,47 @@ prova('tutti contro tutti: nessun lottatore domina e nessuno è inutile', () => 
   const quota = Object.entries(v).map(([k, n]) => [k, n / (N * 2 * (CASA.length - 1))]);
   console.log('  vittorie: ' + quota.map(([k, q]) => `${k} ${Math.round(q * 100)}%`).join(', '));
   for (const [k, q] of quota) assert.ok(q > 0.35 && q < 0.65, `${k} ${q}`);
+});
+
+/** Due dispositivi finti con orologi diversi: ritardo in millisecondi, messaggi persi e fuori ordine. Rende quello che è successo. */
+function rete({ seme, ritardo, sbalzo, persi, passi = [1000 / 60, 1000 / 60], buco = null, guasto = null, chi = ['samuele', 'chen'] }) {
+  let s = seme; const caso = () => ((s = Math.imul(s, 48271) % 2147483647 >>> 0) % 1e6) / 1e6;
+  let t = 0, spediti = 0; const posta = [], memoria = [], fine = [0, 0], chiusi = [null, null], fermi = [0, 0], visti = [[], []];
+  const D = [0, 1].map((io) => creaDuello({ io, ora: () => t, partita: creaPartita({ lottatori: chi, vite: 2, seme }), manda: (m) => { spediti++; if (caso() >= persi && !(buco && t > buco[0] && t < buco[1])) posta.push([t + ritardo + caso() * sbalzo, 1 - io, JSON.stringify(m)]); } }));
+  const poi = [0, 7]; let META = Infinity;
+  while (t < 4e5 && !chiusi.every(Boolean)) {
+    t += 4;
+    for (let k = posta.length - 1; k >= 0; k--) if (posta[k][0] <= t) { const [[, a, m]] = posta.splice(k, 1); D[a].ricevi(JSON.parse(m)); }
+    for (const i of [0, 1]) if (t >= poi[i]) {
+      poi[i] += passi[i]; const d = D[i], ev = d.correggi();
+      if (guasto && i === 1 && !guasto.fatto && d.p.t === guasto.t) { d.p.lottatori[0].danno += 40; d.p.lottatori[0].x += 0.5; guasto.fatto = true; }
+      if (d.p.t >= META) { if (t > fine[i] + 4000) chiusi[i] = d; d.batti(); } else if (d.attesa) { fermi[i]++; d.batti(); } else {
+        const q = structuredClone(d.p); q.lottatori[i].ia = memoria[i]; q.seme = Math.floor(caso() * 1e9); const c = d.p.finita ? {} : comandiIA(q, i, 'difficile'); memoria[i] = q.lottatori[i].ia; ev.push(...d.avanza(c)); if (d.p.t >= META) fine[i] = t;
+      }
+      for (const e of ev) { visti[i].push(e.tipo); if (e.tipo === 'fine') { fine[i] = t; META = Math.min(META, d.p.t + 400); } }
+    }
+  }
+  return { D, t, spediti, fermi, visti };
+}
+const uguali = (r) => { const [a, b] = r.D.map((d) => JSON.stringify(d.p.lottatori.map(({ ia, com, ...f }) => ({ ...f, presi: f.presi && [...f.presi].sort() })))); assert.equal(r.D[0].p.t, r.D[1].p.t); assert.equal(a, b); assert.ok(r.D[0].p.finita && r.D[0].p.vincitore === r.D[1].p.vincitore); };
+prova('rete: un comando va e torna uguale', () => {
+  for (const c of [{}, { x: 1, y: -1, salto: true, guardia: true }, { x: -0.5, forteTenuto: true, speciale: true }]) { const d = decodifica(codifica(c)); assert.equal(codifica(d), codifica(c)); assert.equal(d.x, c.x ?? 0); assert.equal(d.guardia, !!c.guardia); }
+});
+for (const [nome, o] of Object.entries({
+  'rete buona': { ritardo: 25, sbalzo: 10, persi: 0 }, 'rete del telefono': { ritardo: 70, sbalzo: 60, persi: 0.03 }, 'rete pessima': { ritardo: 160, sbalzo: 180, persi: 0.15 },
+  'uno dei due va piano': { ritardo: 60, sbalzo: 30, persi: 0.02, passi: [1000 / 60, 1000 / 52] }, 'collegamento caduto per 6 secondi': { ritardo: 60, sbalzo: 30, persi: 0.02, buco: [9000, 15000] },
+})) prova(`rete: ${nome}, le due partite finiscono identiche`, () => {
+  for (const seme of [11, 222, 3333]) {
+    const r = rete({ seme, ...o, chi: [IDS[seme % IDS.length], IDS[(seme * 7) % IDS.length]] }); uguali(r);
+    for (const v of r.visti) assert.equal(v.filter((e) => e === 'fine').length, 1, 'la fine si annuncia una volta');
+    if (seme === 11) console.log(`  ${(r.t / 1000).toFixed(0)} s, ${(r.spediti / r.t * 1000).toFixed(0)} messaggi al secondo in due, attese ${r.fermi}`);
+  }
+});
+prova('rete: se le due partite si scostano, chi ha creato la partita rimette d\'accordo l\'altro', () => { const r = rete({ seme: 77, ritardo: 60, sbalzo: 30, persi: 0.02, guasto: { t: 500 } }); uguali(r); });
+prova('rete: messaggi sbagliati non rompono niente', () => {
+  const d = creaDuello({ io: 1, partita: creaPartita({ lottatori: ['samuele', 'chen'] }), manda: () => {} });
+  for (const m of [{}, { t: 'c' }, { t: 'c', n: 1e9, c: [0, 1], a: 0 }, { t: 'c', n: 5, c: [0, -3], a: 0 }, { t: 'c', n: 5, c: [0, 1e9], a: 0 }, { t: 'c', n: 5, c: 'ciao', a: 0 }, { t: 'c', n: 4, c: [3, 40], a: 0 }, { t: 'stato', k: 0, s: { lottatori: [{ x: '<b>' }, { __proto__: { a: 1 } }] } }, { t: 'stato', k: 0, s: { lottatori: 5 } }]) d.ricevi(m);
+  assert.ok(d.attesa); assert.ok(d.p.lottatori.every((f) => Number.isFinite(f.x)));
 });
 
 let rotte = 0;

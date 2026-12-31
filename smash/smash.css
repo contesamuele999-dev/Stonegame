@@ -50,6 +50,11 @@
 .sm-luoghi span { margin-right: 8px; color: #d8a36a; } .sm-luoghi .si { background: var(--paper, #eadbc0); color: #1a0c04; } .sm-luoghi .si span { color: #8a3a12; }
 .sm-gruppo button:hover:not(.si), .sm-luoghi button:hover:not(.si) { background: #33231a; }
 .sm-attesa { position: absolute; z-index: 5; left: 50%; top: 34%; transform: translateX(-50%); padding: 10px 22px; font: 600 20px var(--label, sans-serif); background: #0d0a09e6; border: 1.5px solid var(--oro); border-radius: 6px; }
+.sm-linea { display: flex; align-items: center; gap: 14px; z-index: 6; pointer-events: auto; white-space: nowrap; } .sm-linea[hidden] { display: none; }
+.sm-nota { font: 600 18px/1.25 var(--label, sans-serif); color: #fff2dc; text-shadow: 0 1px 6px #000; max-width: 460px; }
+.sm-codice { margin: 0 8px; padding: 2px 12px; font-size: 26px; letter-spacing: .16em; background: var(--paper, #eadbc0); color: #1a0c04; border-radius: 6px; user-select: all; }
+.sm-entra { display: flex; } .sm-entra input { width: 116px; min-height: 46px; padding: 6px 12px; font: 600 20px var(--label, sans-serif); letter-spacing: .1em; text-transform: uppercase; color: #fff2dc; user-select: text; -webkit-user-select: text; background: #1a120ee0; border: 1.5px solid #8a6a48; border-right: 0; border-radius: 6px 0 0 6px; pointer-events: auto; } .sm-entra .sm-b { border-radius: 0 6px 6px 0; } .sm-entra input:focus-visible { outline: 2px solid var(--oro); outline-offset: 2px; }
+.sm-menu > p { max-width: 340px; text-align: center; }
 .sm-scelta footer { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; margin-top: 12px; }
 .sm-gruppo { display: flex; border: 1.5px solid #8a6a48; border-radius: 6px; overflow: hidden; background: #1a120ee0; }
 .sm-gruppo button { min-height: 44px; padding: 6px 14px; background: none; border: 0; }

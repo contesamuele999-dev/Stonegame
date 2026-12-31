@@ -2,12 +2,13 @@
 // scena di film. Qui si mostra soltanto: chi colpisce, quanti danni e chi cade lo ha già deciso engine.js, quindi in rete
 // ogni dispositivo disegna la stessa azione per conto suo. Lo carica arena3d.js la prima volta che serve.
 import * as THREE from '../vendor/three180.js';
-import { MOSSE, radice } from './regole.js';
+import { FIGURE, MOSSE, radice } from './regole.js';
 import { caricaLottatore, liberaLottatore } from './lottatore.js';
 import { I, POSE, creaAnimatore } from './pose.js';
 import { creaArena } from './arena.js';
 import { ENTRATE, creaEntrate, creaSegni } from './entrate.js';
-import { NOMI_ARMI, creaArma, liberaArma } from './armi.js';
+import { FIGURE_ARMI, creaArma, liberaArma } from './armi.js';
+import { creaTemi } from './temi.js';
 import { lettere, misuraArti, pennellata, scudo } from './comune.js';
 import { createPipeline } from './motore/render-pipeline.js';
 import { shared } from './motore/arena-shaders.js';
@@ -21,7 +22,7 @@ const LUOGHI = { lancenigo: 'lancenigo', chenjiagou: 'chenjiagou', liming: 'parc
 // ------------------------------------------------------------- dalle mosse delle carte al Kung Fu
 const DALLA_CARTA = Object.fromEntries(Object.entries(MOSSE).map(([k, m]) => [m.nome, k]));
 const GESTI = {
-  basic: ['avanti', 'forte', 'frusta', 'turbine', 'tigre', 'spola', 'corsa', 'forteSu'], punch: ['avanti', 'forte', 'confusionaria'], kick: ['turbine', 'forteSu'], palm: ['orso', 'rimprovero', 'jab3'], spin: ['turbine', 'forteGiu'], charge: ['spallata', 'gomiti', 'corsa'],
+  punch: ['avanti', 'forte', 'confusionaria'], kick: ['turbine', 'forteSu'], palm: ['orso', 'rimprovero', 'jab3'], spin: ['turbine', 'forteGiu'], charge: ['spallata', 'gomiti', 'corsa'],
   cast: ['videopatia', 'blocco', 'perfezionismo'], point: ['perfezionismo'], shout: ['lei'], throw: ['frusta', 'annotazione'], summon: ['calma', 'addestramento'], dance: ['nuvole', 'gru'],
   meditate: ['calma'], powerup: ['addestramento'], flex: ['addestramento'], sumo: ['mutandone'], stomp: ['mortaio'], vanish: ['drago'], feint: ['nuvole'],
 };
@@ -56,6 +57,7 @@ export async function creaSfida({ MOVES, LOOK }) {
   const palle = Array.from({ length: 6 }, () => { const g = createProjectile(); g.visible = false; g.traverse((o) => { o.frustumCulled = false; }); scena.add(g); return g; });
   const segni = creaSegni(scena, 6), trema = (k) => { scossa = max(scossa, k); }, lampo = (k) => { bagliore = max(bagliore, k); colpoVisivo = max(colpoVisivo, k * 0.6); };
   const entrate = creaEntrate({ scena, fx, segni, arena: () => arena, suona, trema, lampo });
+  const temi = creaTemi(scena, { leggera });
   // tappeto di luce sotto i piedi: blu la squadra di chi guarda, arancio gli avversari, dorato o iridescente per le carte speciali
   const tappeti = Array.from({ length: POSTI }, () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7).rotateX(-PI / 2), new THREE.ShaderMaterial({ uniforms: { uC: { value: new THREE.Color() }, uK: { value: 0 }, uT: shared.uTime }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 vP;void main(){vP=position.xz/.85;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform vec3 uC;uniform float uK,uT;varying vec2 vP;void main(){float r=length(vP),a=atan(vP.y,vP.x);float o=exp(-pow((r-.72)/.035,2.))+exp(-pow((r-.86)/.02,2.))*.6*step(.0,sin(a*12.+uT*.8))+exp(-pow(r/.6,2.))*.18;gl_FragColor=vec4(uC*o*uK,1.);}' })); m.position.y = 0.02; m.renderOrder = 2; m.visible = false; scena.add(m); return m; });
 
@@ -106,7 +108,7 @@ export async function creaSfida({ MOVES, LOOK }) {
   const guarda = (a, x, z, subito) => { a.meta = Math.atan2(x - a.x, z - a.z); if (subito) { a.giro = a.meta; a.f.dir = sin(a.meta) >= 0 ? 1 : -1; impugna(a); } };
   /** La mano che colpisce è la destra per chi guarda a destra, la sinistra per chi è specchiato. */
   function impugna(a) { a.arma?.forEach((w, k) => { a.l.ossa['mano' + ((a.f.dir > 0) !== (k === 1) ? 'R' : 'L')].add(w.gruppo); w.gruppo.position.set(0, 0.1, 0.012); w.gruppo.rotation.set(w.lunga ? 0.12 : 0.42, 0, 0); }); }
-  function sgombera() { for (const a of attori) { a.arma?.forEach(liberaArma); a.l.preso = false; a.l.gruppo.visible = false; a.l.stato.uAcceso.value = 0; } attori = []; fx.scia.clear(); entrate.ferma(); palle.forEach((p) => { p.visible = false; }); oggetti.forEach(togli); numeri.replaceChildren(); vivi.length = 0; tEntrata = null; }
+  function sgombera() { temi.svuota(); for (const a of attori) { a.arma?.forEach(liberaArma); a.l.preso = false; a.l.gruppo.visible = false; a.l.stato.uAcceso.value = 0; } attori = []; fx.scia.clear(); entrate.ferma(); palle.forEach((p) => { p.visible = false; }); oggetti.forEach(togli); numeri.replaceChildren(); vivi.length = 0; tEntrata = null; }
 
   // ------------------------------------------------------------- scritte
   const esa = (c) => '#' + new THREE.Color(c).getHexString(), pulito = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -169,7 +171,7 @@ export async function creaSfida({ MOVES, LOOK }) {
   function fotogramma(dt) {
     adatta(); const ds = dt * vel; lento = max(0, lento - dt); let dg = ds * (lento > 0 ? 0.24 : 1);
     if (fermo > 0) { fermo -= ds; dg = 0; } tempo += dt * min(vel, 1.4); // il fermo immagine dei colpi blocca il copione, non le scintille
-    passaTempo(dg); anima(dg); const df = fermo > 0 ? ds * 0.35 : dg;
+    passaTempo(dg); anima(dg); temi.aggiorna(dg); const df = fermo > 0 ? ds * 0.35 : dg;
     scossa = damp(scossa, 0, 6, ds); zoom = damp(zoom, 0, lento > 0 ? 0.4 : 4, ds); bagliore = damp(bagliore, 0, 7, ds); colpoVisivo = damp(colpoVisivo, 0, 8, ds);
     regia(ds); arena?.aggiorna(df, tempo); fx.schegge.update(df); fx.polvere.update(df); fx.lampi.update(df); fx.onde.update(df); segni.aggiorna(df); entrate.aggiorna(dg, tEntrata, tempo); scriviNumeri(ds);
     const g = pipeline.grade.uniforms; g.uTime.value = tempo; g.uImpact.value = colpoVisivo; pipeline.volume.uniforms.uTime.value = tempo; pipeline.bloom.strength = (arena?.bloom ?? 0.3) + bagliore; shared.uPunti.value = renderer.domElement.height / 1080;
@@ -271,7 +273,7 @@ export async function creaSfida({ MOVES, LOOK }) {
     viva = true; salto = false; vel = spec.speed || 1; radiceDom.hidden = false; document.body.classList.add('arena-open'); $('.sf-tempo').innerHTML = spec.controls || ''; lampoDom.style.opacity = 0; grido.className = 'sm-grido'; carta.className = 'sm-carta'; colonne.forEach((c) => c.replaceChildren()); adatta();
     const ks = chiavi(lista), saltato = new Promise((ok) => { avvisaSalto = ok; }), barra = $('.sf-carico em'); let n = 0; barra.style.transform = 'scaleX(.05)';
     const attesa = setTimeout(() => { carico.hidden = false; }, arena ? 120 : 0), avanti = () => { barra.style.transform = `scaleX(${++n / (ks.length + 1)})`; };
-    const lavoro = (async () => { await luogo(spec.terrain); avanti(); return Promise.all(ks.map((k) => prendi(k).then((l) => { l.preso = true; avanti(); return l; }))); })();
+    const lavoro = (async () => { await luogo(spec.terrain); avanti(); if (spec.move) temi.prepara([spec.move]); return Promise.all(ks.map((k) => prendi(k).then((l) => { l.preso = true; avanti(); return l; }))); })();
     let L; try { L = await Promise.race([lavoro, saltato.then(() => null)]); } finally { clearTimeout(attesa); carico.hidden = true; }
     if (!L) { lavoro.then((ls) => ls.forEach((l) => { if (!attori.some((a) => a.l === l)) l.preso = false; })).catch(() => {}); return false; }
     sgombera(); lista.forEach((d, i) => recluta(d, L[i], spec.viewer == null || spec.viewer < 0 ? d === spec.attacker || d.ally || d.owner === 0 : d.owner === spec.viewer)); sfoltisci();
@@ -289,11 +291,11 @@ export async function creaSfida({ MOVES, LOOK }) {
     const A = attori[0], B = spec.partner ? attori[1] : null, T = attori.slice(B ? 2 : 1, (B ? 2 : 1) + bersagli.length); T.forEach((a, k) => { a.out = bersagli[k].out; a.amico = bersagli[k].ally; });
     if (B && spec.fusion) return scenaFusione(A, B, attori.at(-1), spec);
     const io = B ? [A, B] : [A], chi = T.length ? T : []; let V = io.filter((a) => a.mio).concat(chi.filter((a) => a.mio)), W = io.filter((a) => !a.mio).concat(chi.filter((a) => !a.mio)); if (!V.length || !W.length) { V = io; W = chi; }
-    schiera(V, W); const kung = scegliMossa(A, M, spec, base), tinta = quieta(M.c ?? '#ffb347');
+    schiera(V, W); const forma = base && A.d.weapon ? uno(FIGURE_ARMI[A.d.weapon] ?? FIGURE_ARMI.jian) : null, kung = forma?.[2] ?? scegliMossa(A, M, spec, base), tinta = quieta(M.c ?? '#ffb347');
     if (S.confused) return scenaConfusa(A, spec);
     if (B) await scenaCoppia(A, B, T, M, spec, tinta);
     else {
-      const arma = base && A.d.weapon ? NOMI_ARMI[A.d.weapon] : null, titolo = base ? (arma?.[0] ?? MOSSE[kung].nome) : spec.label || spec.move, cinese = arma?.[1] ?? MOSSE[kung].cinese, vicino = VICINE.includes(M.anim) && T.length, lontano = LONTANE.includes(M.anim) && T.length;
+      const titolo = base ? (forma?.[0] ?? MOSSE[kung].nome) : spec.label || spec.move, cinese = forma?.[1] ?? MOSSE[kung].cinese, vicino = VICINE.includes(M.anim) && T.length, lontano = LONTANE.includes(M.anim) && T.length;
       if (!base) await carica(A, M, spec, tinta, titolo, cinese); else { inquadra(larga({ presa: 6 })); nomeMossa(A, titolo, A.d.name, cinese, A.tinta); await dura(0.22); }
       if (vicino) await scenaVicina(A, T, M, kung, tinta, spec);
       else if (lontano) await scenaLontana(A, T, M, kung, tinta, spec);
@@ -307,45 +309,46 @@ export async function creaSfida({ MOVES, LOOK }) {
   }
   /** I bianchi pieni abbagliano: si abbassano un poco. */
   const quieta = (c) => { const t = new THREE.Color(c), l = (t.r + t.g + t.b) / 3; return (l > 0.7 ? t.multiply(new THREE.Color(0.42, 0.55, 0.72)) : t).getHex(); };
+  const mazzo = [];
   function scegliMossa(a, M, spec, base) {
-    if (base && a.d.weapon) return uno(a.arma[0].lunga ? ['avanti', 'annotazione'] : ['avanti', 'annotazione', 'ventaglio']); // qui colpisce la mano che tiene l'arma
-    const k = DALLA_CARTA[spec.move]; if (k && !base && !(VICINE.includes(M.anim) && !MOSSE[k].colpi.length)) return k;
+    if (base) { mazzo.length ||= mazzo.push(...FIGURE); return mazzo.splice(floor(random() * mazzo.length), 1)[0]; } // stile Chen: prima di rivederne una si vedono tutte
+    const k = DALLA_CARTA[spec.move]; if (k && !(VICINE.includes(M.anim) && !MOSSE[k].colpi.length)) return k;
     return uno(GESTI[M.anim] ?? GESTI.powerup);
   }
   /** Primo piano di chi sta per usare una mossa speciale: raccoglie l'energia, l'ideogramma si accende alle spalle. */
   async function carica(a, M, spec, tinta, titolo, cinese) {
     const altri = attori.filter((b) => b !== a), giro0 = a.meta, dir = a.f.dir; altri.forEach((b) => { b.visibile = false; }); a.giro = a.meta = dir * 0.62;
-    inquadra({ chi: () => [a], az: dir * 0.18, el: 0.02, giu: 0.75, su: 1.95, bordo: 0.75, libero: 0.66, gira: dir * -0.12, minimo: 3 }); a.colore = tinta; a.aura = 0.9; a.luce = tinta; suona('buff', 0.8); nomeMossa(a, titolo, a.d.name, cinese, tinta);
+    inquadra({ chi: () => [a], az: dir * 0.18, el: 0.02, ...(temi.ha(spec.move) ? { giu: 0, su: 2.45, bordo: 0.95, libero: 0.86 } : { giu: 0.75, su: 1.95, bordo: 0.75, libero: 0.66 }), gira: dir * -0.12, minimo: 3 }); temi.inizia(spec.move, a); a.colore = tinta; a.aura = 0.9; a.luce = tinta; suona('buff', 0.8); nomeMossa(a, titolo, a.d.name, cinese, tinta);
     segni.mostra(cinese[0], tinta, a.x - dir * 0.35, a.y + 1.6, a.z - 0.9, 1.9, 1.2, 0.9); fx.onde.burst(terra(a), tinta, { from: 0.4, to: 1.6, height: 2.4, duration: 0.8 }); if (spec.flags?.formula) dura(0.25).then(() => urla(String(spec.flags.formula).split(' ').slice(0, 5).join(' ') + '!', 'piccolo oro'));
-    a.f.stato = 'mossa'; a.f.mossa = 'addestramento'; a.presi++; await dura(0.72, (k) => { a.f.t = 4 + k * 26; a.acceso = 0.1 + 0.14 * sin(k * 26) ** 2; }, piena);
+    a.f.stato = 'mossa'; a.f.mossa = 'addestramento'; a.presi++; await dura(temi.ha(spec.move) ? 1.05 : 0.72, (k) => { a.f.t = 4 + k * 26; a.acceso = 0.1 + 0.14 * sin(k * 26) ** 2; }, piena);
     a.acceso = 0; a.aura = 0.5; altri.forEach((b) => { b.visibile = true; }); a.giro = a.meta = giro0; libero(a); inquadra(larga({ presa: 6 }));
   }
   async function scenaVicina(a, T, M, kung, tinta, spec) {
     const b = T[0], S = spec.flags ?? {}, m = MOSSE[kung], primo = m.colpi[0], braccio = a.arma ? (a.arma[0].lunga ? 0.75 : 0.4) : 0, L = hypot(b.x - a.x, b.z - a.z), ux = (b.x - a.x) / L, uz = (b.z - a.z) / L, arrivo = L - (abs(primo.x) + 0.32 + braccio), via = max(0, arrivo - 0.85);
-    guarda(a, b.x, b.z); inquadra(larga({ chi: () => [a, ...T], presa: 7 }), false); const x0 = a.casa.x, z0 = a.casa.z; await va(a, x0 + ux * via, z0 + uz * via, 8.5); let attesa = Promise.resolve(); if (spec.finisher) { lento = 0.5; }
+    guarda(a, b.x, b.z); inquadra(larga({ chi: () => [a, ...T], presa: 7 }), false); const x0 = a.casa.x, z0 = a.casa.z; temi.lancia(spec.move, a, b); await va(a, x0 + ux * via, z0 + uz * via, 8.5); let attesa = Promise.resolve(); if (spec.finisher) { lento = 0.5; }
     await esegui(a, kung, { ritmo: spec.finisher ? 0.9 : 1.1, tinta, coda: 0.45, prima: (k) => { const q = via + (arrivo - via) * morbida(min(1, k * 1.1)); a.x = x0 + ux * q; a.z = z0 + uz * q; }, colpo: (n, ultimo) => {
       if (!ultimo) { if (b.out?.dmg) { b.f.stato = 'colpito'; b.f.tipo = 'basso'; b.f.t = 0; b.f.stordito = 14; b.colpi++; b.lampo = 0.6; botta(punto(b, 1.1), tinta, 0.4); } return; }
       if (S.prodigy) { window.Sound?.prodigy?.(); urla('Prodigio!', 'piccolo oro'); for (let k = 0; k < 5; k++) tira('🎵', punto(b, 1.2), V3(b.x + caso(-1.2, 1.2), 2.4 + random(), b.z + 0.3), { d: 0.8, s: 0.35 }); }
       if (M.fx === 'steam') fx.polvere.burst(punto(b, 0.6), 0xdfeee6, 26, { speed: 2, size: 1.6, duration: 1.1 }); if (M.fx === 'fire') { fx.schegge.burst(punto(b), 0xff6a1f, 34, 1.4); arena.impatto(b.x, 1.2, 0xff5a1f, 1.6); } if (M.fx === 'flash') { lampoDom.style.opacity = 0.8; dura(0.35, (k) => { lampoDom.style.opacity = 0.8 * (1 - k); }); } if (M.fx === 'shock') { fx.onde.burst(terra(b), tinta, { from: 0.4, to: 3.6, height: 0.9, duration: 0.55 }); trema(0.6); }
-      if (M.e && !['burst'].includes(M.fx) || M.e && spec.move !== 'Attacco') tira(M.e, punto(b, 1.5), V3(b.x + ux * 0.4, b.y + 2.6, b.z), { d: 0.7, alto: 0.2, s: 0.45, c: tinta });
-      if (spec.finisher) { lento = 0.7; zoom = 1; } attesa = Promise.all(T.map((t, k) => dura(k * 0.08).then(() => reagisci(t, t.out, a, tinta))));
+      if (!temi.ha(spec.move)) if (M.e && !['burst'].includes(M.fx) || M.e && spec.move !== 'Attacco') tira(M.e, punto(b, 1.5), V3(b.x + ux * 0.4, b.y + 2.6, b.z), { d: 0.7, alto: 0.2, s: 0.45, c: tinta });
+      if (spec.finisher) { lento = 0.7; zoom = 1; } attesa = Promise.all(T.map((t, k) => dura(k * 0.08).then(() => { temi.colpito(spec.move, t); return reagisci(t, t.out, a, tinta); }))); temi.dopo(spec.move, a);
     } });
-    inquadra(larga({ presa: 4 }), false); await Promise.all([attesa, dura(0.1).then(() => balza(a, x0, z0))]); a.aura = 0;
+    inquadra(larga({ presa: 4 }), false); await Promise.all([attesa, dura(0.1).then(() => balza(a, x0, z0)), temi.ha(spec.move) && dura(0.85)]); temi.finisci(a); a.aura = 0;
   }
   async function scenaLontana(a, T, M, kung, tinta, spec) {
-    const mx = T.reduce((s, t) => s + t.x / T.length, 0), mz = T.reduce((s, t) => s + t.z / T.length, 0); guarda(a, mx, mz); if (M.fx === 'bubble' && !spec.flags?.formula && M.t) urla(M.t, 'piccolo'); let attesa = null; if (M.anim === 'dance') { const g0 = a.meta; dura(0.45, (k) => { a.giro = a.meta = g0 + k * PI * 2; }); }
-    const via = () => { attesa ??= Promise.all(T.map((t, k) => lancia(a, t, M, k).then(() => { if (spec.finisher) { lento = 0.6; zoom = 1; } if (t.out && !t.out.dmg && !t.out.ko) fx.lampi.burst(punto(t), tinta, 1); return reagisci(t, t.out, a, tinta); }))); };
+    const mx = T.reduce((s, t) => s + t.x / T.length, 0), mz = T.reduce((s, t) => s + t.z / T.length, 0); guarda(a, mx, mz); if (M.fx === 'bubble' && !spec.flags?.formula && M.t && !temi.ha(spec.move)) urla(M.t, 'piccolo'); let attesa = null; if (M.anim === 'dance') { const g0 = a.meta; dura(0.45, (k) => { a.giro = a.meta = g0 + k * PI * 2; }); }
+    const via = () => { attesa ??= Promise.all(T.map((t, k) => (temi.volo(spec.move) ? dura(k * 0.09).then(() => { suona('whoosh', 0.7); return dura(temi.lancia(spec.move, a, t)); }) : lancia(a, t, temi.ha(spec.move) ? { ...M, e: '' } : M, k)).then(() => { temi.colpito(spec.move, t); if (!k) temi.dopo(spec.move, a); if (spec.finisher) { lento = 0.6; zoom = 1; } if (t.out && !t.out.dmg && !t.out.ko) fx.lampi.burst(punto(t), tinta, 1); return reagisci(t, t.out, a, tinta); }))); };
     if (MOSSE[kung].colpi.length) await esegui(a, kung, { ritmo: 1.15, tinta, colpo: (n) => { if (!n) via(); }, coda: 0.7 }); else { a.f.stato = 'mossa'; a.f.mossa = radice(kung); a.presi++; await dura(0.3, (k) => { a.f.t = k * 40; }, piena); via(); await dura(0.3, (k) => { a.f.t = 40 + k * 16; }, piena); }
-    via(); libero(a); await attesa; a.aura = 0;
+    via(); libero(a); await Promise.all([attesa, temi.ha(spec.move) && dura(1.05)]); temi.finisci(a); a.aura = 0;
   }
   async function scenaSuDiSe(a, T, M, kung, tinta, spec) {
-    a.colore = tinta; a.aura = 1; inquadra({ chi: () => [a], az: a.f.dir * 0.1, el: 0.06, bordo: 0.9, libero: 0.74, minimo: 4.2, gira: a.f.dir * 0.1 }); a.giro = a.meta = a.f.dir * 0.55; attori.forEach((b) => { b.visibile = b === a; });
-    if (M.anim === 'vanish' || spec.move.startsWith('Fuga')) { suona('whoosh'); a.f.stato = 'mossa'; a.f.mossa = 'drago'; a.presi++; for (let k = 0; k < 4; k++) fx.polvere.burst(V3(a.x + caso(-0.3, 0.3), 0.3 + k * 0.4, a.z), 0xb8b4ae, 18, { speed: 1.5, size: 2, ring: 0.5, duration: 1.3 }); await dura(0.22, (k) => { a.f.t = k * 9; }); a.visibile = false; suona('magic', 0.6); fx.onde.burst(terra(a), tinta, { from: 0.4, to: 1.8, height: 1.2, duration: 0.5 }); a.aura = 0; await dura(0.7); return; }
+    a.colore = tinta; a.aura = 1; inquadra({ chi: () => [a], az: a.f.dir * 0.1, el: 0.06, su: 2.45, bordo: 1, libero: 0.84, minimo: 4.2, gira: a.f.dir * 0.1 }); a.giro = a.meta = a.f.dir * 0.55; attori.forEach((b) => { b.visibile = b === a; });
+    if (M.anim === 'vanish' || spec.move.startsWith('Fuga')) { suona('whoosh'); a.f.stato = 'mossa'; a.f.mossa = 'drago'; a.presi++; for (let k = 0; k < 4; k++) fx.polvere.burst(V3(a.x + caso(-0.3, 0.3), 0.3 + k * 0.4, a.z), 0xb8b4ae, 18, { speed: 1.5, size: 2, ring: 0.5, duration: 1.3 }); await dura(0.22, (k) => { a.f.t = k * 9; }); a.visibile = false; suona('magic', 0.6); fx.onde.burst(terra(a), tinta, { from: 0.4, to: 1.8, height: 1.2, duration: 0.5 }); a.aura = 0; await dura(temi.ha(spec.move) ? 1.15 : 0.7); return; }
     const m = MOSSE[kung], picco = m.potenzia ?? m.dona?.[0] ?? m.colpi[0]?.da ?? 24; a.f.stato = 'mossa'; a.f.mossa = radice(kung); a.presi++; suona(M.anim === 'meditate' ? 'heal' : 'buff'); await dura(picco / 60 / 1.15, (k) => { a.f.t = picco * k; a.luce = tinta; a.acceso = 0.25 * k; }, piena);
     fuoco.copy(punto(a)); lampo(0.5); trema(0.5); arena.impatto(a.x, 1, tinta, 1.2); suona(['sumo', 'stomp'].includes(M.anim) ? 'crash' : 'magic'); fx.onde.burst(terra(a), tinta, { from: 0.4, to: 3.2, height: 0.8, duration: 0.6 }); fx.onde.burst(terra(a), 0xffffff, { from: 0.3, to: 1.1, height: 5, duration: 0.7 }); fx.schegge.burst(punto(a, 1), tinta, 34, 1.2); polvere(a, 20, { speed: 4, size: 1 });
     if (['metal', 'marble'].includes(M.fx)) { a.luce = M.fx === 'metal' ? 0xbfd4e8 : 0xf4f0e8; a.acceso = 0.75; a.scudo = 1; suona('shield'); } if (M.fx === 'lightning') for (let k = 0; k < 5; k++) { fulmine(punto(a, 1), V3(a.x + caso(-1.3, 1.3), 2.6, a.z + caso(-0.6, 0.6)), tinta); }
-    if (M.e) tira(M.e, punto(a, 1.75, 0.35), punto(a, 2.35, 0.35), { d: 0.8, alto: 0, s: 0.4, c: tinta }); await Promise.all([dura(0.55, (k) => { a.f.t = picco + (m.dura - picco) * k * 0.8; }, piena), spec.self && (spec.self.heal || spec.self.buff) && !spec.self.dmg ? reagisci(a, spec.self, null, tinta) : null]); a.acceso = M.fx === 'metal' || M.fx === 'marble' ? 0.3 : 0; libero(a);
-    if (T.length) { attori.forEach((b) => { b.visibile = true; }); inquadra(larga()); a.giro = a.meta = Math.atan2(T[0].x - a.x, T[0].z - a.z); await Promise.all(T.map((t, k) => lancia(a, t, { ...M, fx: 'calm' }, k).then(() => reagisci(t, t.out, a, tinta)))); } a.aura = 0;
+    if (M.e && !temi.ha(spec.move)) tira(M.e, punto(a, 1.75, 0.35), punto(a, 2.35, 0.35), { d: 0.8, alto: 0, s: 0.4, c: tinta }); await Promise.all([dura(temi.ha(spec.move) ? 0.8 : 0.55, (k) => { a.f.t = picco + (m.dura - picco) * k * 0.8; }, piena), spec.self && (spec.self.heal || spec.self.buff) && !spec.self.dmg ? reagisci(a, spec.self, null, tinta) : null]); a.acceso = M.fx === 'metal' || M.fx === 'marble' ? 0.3 : 0; libero(a);
+    if (T.length) { attori.forEach((b) => { b.visibile = true; }); inquadra(larga()); a.giro = a.meta = Math.atan2(T[0].x - a.x, T[0].z - a.z); await Promise.all(T.map((t, k) => (temi.volo(spec.move) ? dura(temi.lancia(spec.move, a, t)) : lancia(a, t, { ...M, fx: 'calm' }, k)).then(() => { temi.colpito(spec.move, t); return reagisci(t, t.out, a, tinta); }))); } a.aura = 0;
   }
   async function scenaConfusa(a, spec) {
     inquadra({ chi: () => [a], az: a.f.dir * 0.15, el: 0.08, bordo: 0.9, libero: 0.72, minimo: 4 }); a.giro = a.meta = a.f.dir * 0.6; suona('stun'); urla('Confusione!', 'piccolo'); segni.mostra('亂', 0xb48cff, a.x, 2.25, a.z - 0.2, 1.2, 1.4, 1); a.f.stato = 'stordito'; await dura(0.7);
@@ -361,9 +364,10 @@ export async function creaSfida({ MOVES, LOOK }) {
     segni.mostra(segno, tinta, cx, 2.75, cz + 0.6, 1.6, 0.9, 1); lampo(0.5); suona('magic'); await dura(0.2); altri.forEach((t) => { t.visibile = true; }); due.forEach((a, k) => { a.x = a.x0; a.z = a.z0; a.acceso = 0; a.giro = a.meta = ricorda[k]; a.f.dir = sin(a.meta) >= 0 ? 1 : -1; impugna(a); libero(a); }); const da = V3((A.x + B.x) / 2, 2.5, (A.z + B.z) / 2); g.userData.set({ ...da, x: da.x, y: da.y, z: da.z, vx: dir, vz: 0, radius: 0.85 }, tinta, tempo); inquadra(larga({ su: 2.7 }));
     const nemici = T.filter((t) => !t.amico), meta = nemici.length ? V3(nemici.reduce((s, t) => s + t.x / nemici.length, 0), 1, nemici.reduce((s, t) => s + t.z / nemici.length, 0)) : V3((A.x + B.x) / 2, 0.2, (A.z + B.z) / 2);
     esegui(B, 'jab3', { ritmo: 0.8 }); let botto = null; await esegui(A, 'jab3', { ritmo: 0.8, coda: 0.2, colpo: (n) => { if (!n) { suona('whoosh'); botto = dura(0.34, (k) => { vv.lerpVectors(da, meta, k); g.userData.set({ x: vv.x, y: vv.y, z: vv.z, vx: meta.x - da.x, vz: meta.z - da.z, radius: 0.85 }, tinta, tempo); fx.schegge.burst(g.position, tinta, 2, 0.6); }, (k) => k * k); } } }); await botto; g.visible = false;
-    if (spec.finisher) { lento = 0.8; } fuoco.copy(meta); lampoDom.style.opacity = 0.7; dura(0.4, (k) => { lampoDom.style.opacity = 0.7 * (1 - k); }); suona('crash'); suona('bighit'); trema(1.1); lampo(0.9); arena.impatto(meta.x, 1, tinta, 1.8); vibra([60, 40, 120]); segni.mostra(segno, tinta, meta.x, 1.7, meta.z + 0.4, 3.2, 1.2, 0.9);
+    if (spec.finisher) { lento = 0.8; } fuoco.copy(meta); lampoDom.style.opacity = 0.7; dura(0.4, (k) => { lampoDom.style.opacity = 0.7 * (1 - k); }); suona('crash'); suona('bighit'); trema(1.1); lampo(0.9); arena.impatto(meta.x, 1, tinta, 1.8); vibra([60, 40, 120]); segni.mostra(segno, tinta, meta.x, 2.7, meta.z - 0.9, 2.2, 0.8, 0.8);
     for (const [a, b, h] of [[0.5, 5, 1.2], [0.4, 2.6, 5], [0.3, 1.3, 9]]) fx.onde.burst(V3(meta.x, 0.02, meta.z), a === 0.4 ? 0xffffff : tinta, { from: a, to: b, height: h, duration: 0.8 }); fx.schegge.burst(meta, tinta, 60, 2); fx.polvere.burst(V3(meta.x, 0, meta.z), arena.polvere, 44, { speed: 7, size: 1.5 });
-    libero(A); await Promise.all([...T.map((t) => reagisci(t, t.out, A, tinta)), spec.partner.out && reagisci(B, spec.partner.out, null, tinta), spec.self && !spec.self.dmg && reagisci(A, spec.self, null, tinta)]); A.aura = B.aura = 0;
+    temi.colpito(spec.move, { l: { gruppo: { position: V3(meta.x, 0, meta.z), rotation: { y: 1 }, visible: true } } }, 1.5);
+    libero(A); await Promise.all([...T.map((t) => reagisci(t, t.out, A, tinta)), spec.partner.out && reagisci(B, spec.partner.out, null, tinta), spec.self && !spec.self.dmg && reagisci(A, spec.self, null, tinta), temi.ha(spec.move) && dura(1.4)]); A.aura = B.aura = 0;
   }
   /** Fusione: il ballo a specchio, gli indici che si toccano, il lampo, e al loro posto una persona sola. */
   async function scenaFusione(A, B, C, spec) {
@@ -405,7 +409,7 @@ export async function creaSfida({ MOVES, LOOK }) {
     intro: recita(scenaIngressi), play: recita(scenaAzione), skip: saltaTutto, setSpeed: (k) => { vel = k; }, get rotta() { return rotta; },
     /** Scarica in anticipo arena e lottatori della partita, uno alla volta e senza fretta. */
     async preload(carte, terreno) { try { await luogo(terreno); for (const k of chiavi(carte.map((card) => ({ card }))).slice(0, MASSIMO)) await prendi(k); } catch (e) { console.warn('sfida: scarico', e); } },
-    libera() { saltaTutto(); document.removeEventListener('visibilitychange', nascosta); viva = false; cancelAnimationFrame(raf); sgombera(); for (const l of modelli.values()) liberaLottatore(l); modelli.clear(); entrate.libera(); arena?.libera(); for (const t of immagini.values()) t.dispose(); pipeline.composer.passes.forEach((p) => p.dispose?.()); pipeline.composer.dispose(); scena.traverse((o) => { o.geometry?.dispose(); for (const m of [o.material ?? []].flat()) m.dispose(); }); renderer.dispose(); renderer.forceContextLoss(); radiceDom.remove(); },
+    libera() { saltaTutto(); document.removeEventListener('visibilitychange', nascosta); viva = false; cancelAnimationFrame(raf); sgombera(); for (const l of modelli.values()) liberaLottatore(l); modelli.clear(); entrate.libera(); temi.libera(); arena?.libera(); for (const t of immagini.values()) t.dispose(); pipeline.composer.passes.forEach((p) => p.dispose?.()); pipeline.composer.dispose(); scena.traverse((o) => { o.geometry?.dispose(); for (const m of [o.material ?? []].flat()) m.dispose(); }); renderer.dispose(); renderer.forceContextLoss(); radiceDom.remove(); },
     prova: { vai: (s) => { for (let k = 0; k < s * 60; k++) fotogramma(1 / 60); }, async lento(s) { for (let k = 0; k < s * 60; k++) { fotogramma(1 / 60); await null; await null; await null; await null; } }, ferma: () => { cancelAnimationFrame(raf); }, get attori() { return attori; }, cam, pipeline, renderer, get ripresa() { return ripresa; } },
   };
 }

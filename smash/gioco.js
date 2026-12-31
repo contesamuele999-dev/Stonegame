@@ -4,10 +4,12 @@ import { TICK, REG, PALCO, MOSSE, COMANDI, SCHEDE, MALANNI, creaPartita, passo, 
 import { caricaLottatore, liberaLottatore } from './lottatore.js';
 import { I, creaAnimatore } from './pose.js';
 import { creaArena, ARENE } from './arena.js';
+import { creaTemi } from './temi.js';
 import { ENTRATE, creaEntrate, creaSegni } from './entrate.js';
 import { lettere, misuraArti, pennellata, scudo } from './comune.js';
 import { ALTRI } from './schede.js';
 import { creaComandi, LEGENDA, TASTI_VISTI } from './comandi.js';
+import { creaDuello } from './rete.js';
 import { createPipeline } from './motore/render-pipeline.js';
 import { shared } from './motore/arena-shaders.js';
 import { createAura, createDust, createImpacts, createShards, createTrail, createWaves } from './motore/fx.js';
@@ -30,7 +32,7 @@ export const prova = () => aperto?.prova;
 export async function apri({ chiudi }) {
   if (aperto) return aperto;
   const radice = document.createElement('div'); radice.className = 'sm'; radice.setAttribute('role', 'dialog'); radice.setAttribute('aria-label', 'Stone Temple Smash');
-  radice.innerHTML = `<canvas></canvas><div class="sm-etichette"></div><div class="sm-hud" hidden></div><div class="sm-grido" aria-live="polite"></div><div class="sm-mosse" aria-hidden="true"></div><div class="sm-mosse destra" aria-hidden="true"></div><div class="sm-carta" aria-hidden="true"></div><p class="sm-salta" hidden></p><div class="sm-attesa" role="status" hidden>Cambio arena…</div><div class="sm-aiuto" hidden></div>
+  radice.innerHTML = `<canvas></canvas><div class="sm-etichette"></div><div class="sm-hud" hidden></div><div class="sm-grido" aria-live="polite"></div><div class="sm-mosse" aria-hidden="true"></div><div class="sm-mosse destra" aria-hidden="true"></div><div class="sm-carta" aria-hidden="true"></div><p class="sm-salta" hidden></p><div class="sm-attesa" role="status" hidden>Cambio arena…</div><div class="sm-aiuto" hidden></div><div class="sm-attesa sm-linea" role="status" hidden></div>
     <button type="button" class="sm-pausa" data-s="pausa" aria-label="Pausa" hidden>Ⅱ</button><div class="sm-pannello"><div class="sm-carico"><b>Stone Temple Smash</b><span lang="zh">石廟功夫</span><i><em></em></i><p>Preparo il campo…</p></div></div>
     <div class="sm-gira"><b>Gira il telefono</b><p>Il combattimento si gioca in orizzontale.</p><button type="button" class="sm-b" data-s="esci">Torna al menu</button></div>`;
   const stile = document.createElement('link'); stile.rel = 'stylesheet'; stile.href = new URL('./smash.css', import.meta.url).href;
@@ -43,12 +45,15 @@ export async function apri({ chiudi }) {
   try { Object.assign(pref, JSON.parse(localStorage.getItem('stt_smash') || '{}')); } catch { /* preferenze illeggibili: si riparte da quelle di base */ }
   pref.squadra = [...new Set([...[pref.squadra].flat(), ...TUTTI])].filter((id) => SCHEDE[id]).slice(0, 4); // un posto a testa, mai due volte la stessa persona
   if (![2, 3, 4].includes(pref.quanti)) pref.quanti = 2; if (!LIVELLI.includes(pref.livello)) pref.livello = 'normale'; if (!ARENE[pref.arena]) pref.arena = 'tempio';
-  const squadra = () => pref.squadra.slice(0, pref.quanti);
+  // in rete si è sempre in due: chi crea la partita sta a sinistra. `rete` dura quanto il collegamento, `duello` quanto un incontro.
+  let rete = null, duello = null, menuAperto = false, fermoDa = 0;
+  const inRete = () => pref.modo === 'rete', quanti = () => (inRete() ? 2 : pref.quanti);
+  const squadra = () => { if (!inRete()) return pref.squadra.slice(0, pref.quanti); const s = [pref.squadra[0], rete?.altro?.id ?? pref.squadra[1]]; return rete?.io ? s.reverse() : s; };
 
-  let chiuso = false, raf = 0, renderer, pipeline, arena, comandi, scena = new THREE.Scene(), attori = {}, posto = 0, PASSO = 2.9, INTRO = 7.3, entrate, segni;
+  let chiuso = false, raf = 0, renderer, pipeline, arena, comandi, scena = new THREE.Scene(), attori = {}, posto = 0, PASSO = 2.9, INTRO = 7.3, entrate, segni, temi;
   const FERMI = 1.4; // dopo le entrate: tutti ai loro posti, poi si comincia
   const libera = () => {
-    if (chiuso) return; chiuso = true; aperto = null; cancelAnimationFrame(raf); comandi?.libera(); document.removeEventListener('visibilitychange', nascosto); document.removeEventListener('keydown', saltaTasto); entrate?.libera();
+    if (chiuso) return; chiuso = true; aperto = null; chiudiRete(); cancelAnimationFrame(raf); comandi?.libera(); document.removeEventListener('visibilitychange', nascosto); document.removeEventListener('keydown', saltaTasto); entrate?.libera(); temi?.libera();
     for (const l of Object.values(attori)) liberaLottatore(l); arena?.libera(); pipeline?.composer.passes.forEach((p) => p.dispose?.()); pipeline?.composer.dispose();
     scena.traverse((o) => { o.geometry?.dispose(); for (const m of [o.material ?? []].flat()) m.dispose(); }); renderer?.dispose(); renderer?.forceContextLoss();
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -56,7 +61,7 @@ export async function apri({ chiudi }) {
   };
   const esci = () => { libera(); chiudi(); };
   const errore = (testo) => { pann.hidden = false; pann.innerHTML = `<div class="sm-carico"><b>Non si apre</b><p>${testo}</p><button type="button" class="sm-b sm-primario" data-s="esci">Torna al menu</button></div>`; };
-  const nascosto = () => { if (document.hidden && stato === 'gara') pausa(); };
+  const nascosto = () => { if (document.hidden && stato === 'gara' && !duello) pausa(); };
   const LARGO = 1.75; // distanza tra i lottatori nella schermata di scelta
   let stato = 'carico', primaPausa = 'gara';
 
@@ -67,12 +72,13 @@ export async function apri({ chiudi }) {
   aperto = {
     /** Tasto "indietro": in partita mette in pausa, altrimenti si esce. Vero se si resta qui. */
     indietro() { if (stato === 'gara' || stato === 'intro') { pausa(); return true; } libera(); return false; }, chiudi: libera,
-    get prova() { return { partita, cam, stato, pipeline, renderer, attori, comandi, vai: (s) => { for (let k = 0; k < s * 60; k++) fotogramma(TICK); }, ferma: () => cancelAnimationFrame(raf) }; },
+    get prova() { return { partita, rete, duello, cam, stato, pipeline, renderer, attori, comandi, vai: (s) => { for (let k = 0; k < s * 60; k++) fotogramma(TICK); }, ferma: () => cancelAnimationFrame(raf) }; },
   };
   const azioni = {
-    esci, pausa: () => pausa(), riprendi: () => riprendi(), combatti: () => combatti(), rivincita: () => comincia(), menu: () => scelta(), mosse: () => elencoMosse(),
-    modo: (v) => { pref.modo = v; scelta(); }, livello: (v) => { pref.livello = v; scelta(); }, posto: (v) => { posto = +v; scelta(); }, arena: (v) => { pref.arena = v; scelta(); cambiaArena(); },
-    quanti: (v) => { pref.quanti = +v; posto = min(posto, pref.quanti - 1); disponi(); scelta(); }, chi: (v) => { const s = pref.squadra, k = s.indexOf(v); if (k >= 0) s[k] = s[posto]; s[posto] = v; disponi(); scelta(); }, chiudiMosse: () => (primaMosse === 'pausa' ? menuPausa() : scelta()),
+    esci, pausa: () => pausa(), riprendi: () => riprendi(), combatti: () => combatti(), rivincita: () => (partita?.io === undefined ? comincia() : diPronto(true)), menu: () => { if (rete && stato !== 'fine') chiudiRete(); scelta(); }, mosse: () => elencoMosse(),
+    modo: (v) => { if (v === pref.modo) return; if (v !== 'rete') chiudiRete(); pref.modo = v; posto = 0; disponi(); scelta(); }, livello: (v) => { pref.livello = v; scelta(); }, posto: (v) => { if (!inRete()) { posto = +v; scelta(); } }, arena: (v) => { if (rete?.io || rete?.pronto) return; pref.arena = v; dici(); scelta(); cambiaArena(); },
+    quanti: (v) => { pref.quanti = +v; posto = min(posto, pref.quanti - 1); disponi(); scelta(); }, crea: () => collega(), entra: () => collega(rete?.scritto ?? ''), lascia: () => { chiudiRete(); posto = 0; disponi(); scelta(); }, pronto: () => diPronto(true), aspetta: () => diPronto(false), copia: (_, b) => navigator.clipboard?.writeText(rete.codice).then(() => { b.textContent = 'Copiato'; }, () => {}),
+    chi: (v) => { if (inRete()) { if (v !== rete?.altro?.id && !rete?.pronto) scegliMio(v); return; } const s = pref.squadra, k = s.indexOf(v); if (k >= 0) s[k] = s[posto]; s[posto] = v; disponi(); scelta(); }, chiudiMosse: () => (primaMosse === 'pausa' ? menuPausa() : scelta()),
   };
 
   await pronto;
@@ -115,13 +121,13 @@ export async function apri({ chiudi }) {
     pipeline = createPipeline({ renderer, scene: scena, camera: cam, sun: sole, size: [radice.clientWidth || 1, radice.clientHeight || 1], partenza: leggera ? 2 : 0 }); pipeline.sole = sole; adatta(); barra(0.1);
     await new Promise((r) => setTimeout(r, 30)); // lascia disegnare la schermata di attesa
     await cambiaArena(); barra(0.4);
-    let k = 0.4; await Promise.all(squadra().map(async (id) => { await prendi(id); barra(k += 0.4 / pref.quanti); }));
+    let k = 0.4; await Promise.all(squadra().map(async (id) => { await prendi(id); barra(k += 0.4 / quanti()); }));
     if (chiuso) return null;
     fx = { schegge: createShards(scena), polvere: createDust(scena), lampi: createImpacts(scena, cam), onde: createWaves(scena), scie: TINTE.map(() => createTrail(scena)), aure: TINTE.map(() => createAura(scena)), scudi: TINTE.map((t) => scudo(scena, t)) };
-    segni = creaSegni(scena); entrate = creaEntrate({ scena, fx, segni, arena: () => arena, suona, trema: (k) => trema(k), lampo: (k) => { bagliore = max(bagliore, k); colpoVisivo = max(colpoVisivo, k * 0.6); } });
+    segni = creaSegni(scena); temi = creaTemi(scena, { leggera, suolo: (a) => a.y ?? 0 }); entrate = creaEntrate({ scena, fx, segni, arena: () => arena, suona, trema: (k) => trema(k), lampo: (k) => { bagliore = max(bagliore, k); colpoVisivo = max(colpoVisivo, k * 0.6); } });
   } catch (e) { console.error('smash:', e); if (!chiuso) errore('Non sono riuscito a scaricare la scena. Controlla la connessione e riprova.'); return aperto; }
 
-  const vista = (id, i, dir) => ({ id, l: attori[id] ?? null, anim: creaAnimatore(i * 1.3), ax: 0, ay: 0, x: 0, y: 0, giro: dir * 1.25, presi: 0, colpi: 0, lampo: 0, danno: 0 });
+  const vista = (id, i, dir) => ({ id, l: attori[id] ?? null, anim: creaAnimatore(i * 1.3), ax: 0, ay: 0, x: 0, y: 0, giro: dir * 1.25, presi: 0, colpi: 0, lampo: 0, danno: 0, ex: 0, ey: 0 });
   const finto = (dir) => ({ dir, stato: 'libero', t: 0, vx: 0, vy: 0, terra: true, tipo: '', stordito: 0, volo: 0, carica: 0 });
   /** Schermata di scelta: i lottatori in fila, rivolti a chi guarda. Chi manca arriva appena scaricato. */
   function disponi() {
@@ -134,22 +140,23 @@ export async function apri({ chiudi }) {
   // ------------------------------------------------------------- schermate
   const mostra = (html, classe) => { pann.hidden = false; pann.className = 'sm-pannello ' + classe; pann.innerHTML = html; pann.querySelector('.sm-primario')?.focus({ preventScroll: true }); };
   const gruppo = (nome, chiave, voci) => `<div class="sm-gruppo" role="group" aria-label="${nome}">${voci.map(([v, t]) => `<button type="button" class="${pref[chiave] === v ? 'si' : ''}" aria-pressed="${pref[chiave] === v}" data-s="${chiave}" data-v="${v}">${t}</button>`).join('')}</div>`;
-  const umani = () => (pref.modo === 'due' && !comandi.conTocco ? 2 : 1), chiGioca = (i) => (umani() === 2 && i < 2 ? `Giocatore ${i + 1}` : i ? 'Computer' : 'Tu');
+  const umani = () => (pref.modo === 'due' && !comandi.conTocco ? 2 : 1), chiGioca = (i) => (inRete() ? (i === (rete?.io ?? 0) ? 'Tu' : rete?.altro?.nome ?? 'Avversario') : umani() === 2 && i < 2 ? `Giocatore ${i + 1}` : i ? 'Computer' : 'Tu');
   const targa = (id, i) => `<button type="button" class="sm-targa g${i}${i === posto ? ' si' : ''}" aria-pressed="${i === posto}" data-s="posto" data-v="${i}"><small>${chiGioca(i)}</small><b>${SCHEDE[id].nome}</b><span>${TITOLI[id]}</span><span class="sm-forza"><i style="--k:${SCHEDE[id].atk / 100}">Forza ${SCHEDE[id].atk}</i><i style="--k:${SCHEDE[id].def / 100}">Resistenza ${SCHEDE[id].def}</i></span></button>`;
   const tasti = (due) => TASTI_VISTI[due ? 'due' : 'solo'].map((g, i) => `<div class="sm-tastiera g${i}">${g.map(([k, a]) => `<span><kbd>${k}</kbd>${a}</span>`).join('')}</div>`).join('');
   function scelta() {
     aiuto.hidden = true;
-    if (stato !== 'scelta') { stato = 'scelta'; hud.hidden = $('.sm-pausa').hidden = true; etich.innerHTML = ''; comandi.accendi(false); traccia('tempio'); fx.scie.forEach((x) => x.clear()); disponi(); }
+    if (stato !== 'scelta') { stato = 'scelta'; hud.hidden = $('.sm-pausa').hidden = true; etich.innerHTML = ''; comandi.accendi(false); entrate.ferma(); temi.svuota(); carta.className = 'sm-carta'; salta.hidden = true; traccia('tempio'); fx.scie.forEach((x) => x.clear()); disponi(); }
     try { localStorage.setItem('stt_smash', JSON.stringify(pref)); } catch { /* memoria piena o vietata: pazienza */ }
     const due = umani() === 2, s = squadra(), f = document.activeElement, dove = pann.contains(f) && f.dataset.s ? `[data-s="${f.dataset.s}"]${f.dataset.v ? `[data-v="${f.dataset.v}"]` : ''}` : null;
     const breve = (id) => { const [n, ...c] = SCHEDE[id].nome.split(' '); return c.length && TUTTI.find((o) => SCHEDE[o].nome.split(' ')[0] === n) !== id ? c.at(-1) : n; }; // due Lorenzo, tre Chen: dal secondo in poi il cognome
     const scorso = pann.querySelector('.sm-lista')?.scrollLeft;
-    const ritratto = (id) => { const k = s.indexOf(id); return `<button type="button" class="${k >= 0 ? 'g' + k : ''}" aria-pressed="${k === posto}" data-s="chi" data-v="${id}"><img src="img/volti/${id}.jpg" alt=""><b>${breve(id)}</b>${k >= 0 ? `<i>${due && k < 2 ? 'G' + (k + 1) : k ? 'CPU' : 'TU'}</i>` : ''}</button>`; };
+    const ritratto = (id) => { const k = s.indexOf(id); return `<button type="button" class="${k >= 0 ? 'g' + k : ''}" aria-pressed="${k === posto}" data-s="chi" data-v="${id}"><img src="img/volti/${id}.jpg" alt=""><b>${breve(id)}</b>${k >= 0 ? `<i>${due && k < 2 ? 'G' + (k + 1) : k === (inRete() ? rete?.io ?? 0 : 0) ? 'TU' : inRete() ? 'RIVALE' : 'CPU'}</i>` : ''}</button>`; };
     mostra(`<header><h2>Stone Temple Smash</h2><p>Colpisci per alzare la percentuale: più è alta, più si vola lontano. Chi cade fuori perde una vita, vince l'ultimo che resta.</p><button type="button" class="sm-x" data-s="esci" aria-label="Esci">✕</button></header>
       <div class="sm-targhe" style="--n:${s.length};--l:${(LARGO * 100 / (0.536 * lontano() * cam.aspect)).toFixed(2)}vw">${s.map(targa).join('')}</div>
       <div class="sm-lista" role="group" aria-label="Scegli il lottatore: ${chiGioca(posto)}">${TUTTI.map(ritratto).join('')}</div>
       <div class="sm-riga"><div class="sm-luoghi" role="group" aria-label="Arena">${Object.entries(ARENE).map(([id, a]) => `<button type="button" class="${pref.arena === id ? 'si' : ''}" aria-pressed="${pref.arena === id}" data-s="arena" data-v="${id}" title="${a.dove}"><span lang="zh">${a.cinese}</span>${a.nome}</button>`).join('')}</div></div>
-      <footer>${gruppo('Quanti lottatori', 'quanti', [[2, '2'], [3, '3'], [4, '4 lottatori']])}${comandi.conTocco ? '' : gruppo('Modalità', 'modo', [['cpu', 'Da solo'], ['due', 'In due']])}${due && s.length === 2 ? '' : gruppo('Difficoltà', 'livello', [['facile', 'Facile'], ['normale', 'Normale'], ['difficile', 'Difficile']])}<button type="button" class="sm-b" data-s="mosse">Mosse e comandi</button><button type="button" class="sm-b sm-primario" data-s="combatti">Combatti!</button></footer>`, 'sm-scelta');
+      <footer>${inRete() ? '' : gruppo('Quanti lottatori', 'quanti', [[2, '2'], [3, '3'], [4, '4 lottatori']])}${gruppo('Modalità', 'modo', [['cpu', 'Da solo'], ...(comandi.conTocco ? [] : [['due', 'In due']]), ['rete', 'Online']])}${inRete() || (due && s.length === 2) ? '' : gruppo('Difficoltà', 'livello', [['facile', 'Facile'], ['normale', 'Normale'], ['difficile', 'Difficile']])}<button type="button" class="sm-b" data-s="mosse">Mosse e comandi</button>${inRete() ? pannelloRete() : '<button type="button" class="sm-b sm-primario" data-s="combatti">Combatti!</button>'}</footer>`, 'sm-scelta');
+    const cod = pann.querySelector('input'); if (cod) { cod.oninput = () => { rete ??= { fase: 'menu' }; rete.scritto = cod.value; }; cod.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); azioni.entra(); } }; }
     const lista = pann.querySelector('.sm-lista'), mio = lista.querySelector(`[data-v="${s[posto]}"]`); // la striscia resta dov'era; appena aperta mostra il lottatore scelto
     lista.scrollLeft = scorso ?? mio.offsetLeft - lista.offsetLeft - lista.clientWidth / 2 + 31;
     if (dove) pann.querySelector(dove)?.focus({ preventScroll: true });
@@ -162,14 +169,15 @@ export async function apri({ chiudi }) {
       <section><h3>Mosse di tutti</h3><table>${riga('Leggero', [C.leggero.fermo, 'jab2', 'jab3'].map(m).join('<br>'))}${riga('Leggero + lato', m(C.leggero.avanti))}${riga('Leggero + su', m(C.leggero.su))}${riga('Leggero + giù', m(C.leggero.giu))}${riga('In corsa', m('corsa'))}${riga('Forte', m(C.forte.fermo))}${riga('Forte + su', m(C.forte.su))}${riga('Forte + giù', m(C.forte.giu))}</table></section>
       <section><h3>In aria</h3><table>${riga('Attacco', m(C.aria.fermo))}${riga('+ avanti', m(C.aria.avanti))}${riga('+ dietro', m(C.aria.dietro))}${riga('+ su', m(C.aria.su))}${riga('+ giù', m(C.aria.giu))}</table></section></div><button type="button" class="sm-b sm-primario" data-s="chiudiMosse">Chiudi</button></div>`, 'sm-velo');
   }
-  const menuPausa = () => mostra('<div class="sm-menu"><h2>Pausa</h2><button type="button" class="sm-b sm-primario" data-s="riprendi">Riprendi</button><button type="button" class="sm-b" data-s="mosse">Mosse e comandi</button><button type="button" class="sm-b" data-s="rivincita">Ricomincia</button><button type="button" class="sm-b" data-s="menu">Cambia lottatori</button><button type="button" class="sm-b" data-s="esci">Esci</button></div>', 'sm-velo');
+  const menuPausa = () => (duello ? mostra('<div class="sm-menu"><h2>Online</h2><p>L\'incontro non si ferma: l\'altro continua a giocare.</p><button type="button" class="sm-b sm-primario" data-s="riprendi">Torna a combattere</button><button type="button" class="sm-b" data-s="lascia">Abbandona</button></div>', 'sm-velo') : mostra('<div class="sm-menu"><h2>Pausa</h2><button type="button" class="sm-b sm-primario" data-s="riprendi">Riprendi</button><button type="button" class="sm-b" data-s="mosse">Mosse e comandi</button><button type="button" class="sm-b" data-s="rivincita">Ricomincia</button><button type="button" class="sm-b" data-s="menu">Cambia lottatori</button><button type="button" class="sm-b" data-s="esci">Esci</button></div>', 'sm-velo'));
   function pausa() {
+    if (duello && (stato === 'gara' || stato === 'intro')) { if (menuAperto) riprendi(); else { menuAperto = true; comandi.accendi(false); menuPausa(); } return; }
     if (stato === 'pausa') { riprendi(); return; }
     if (stato === 'scelta') { esci(); return; }
     if (stato !== 'gara' && stato !== 'intro') return;
     primaPausa = stato; stato = 'pausa'; comandi.accendi(false); menuPausa();
   }
-  function riprendi() { if (stato !== 'pausa') return; stato = primaPausa; pann.hidden = true; comandi.accendi(stato === 'gara'); radice.focus?.(); }
+  function riprendi() { if (menuAperto) { menuAperto = false; pann.hidden = true; comandi.accendi(stato === 'gara'); return; } if (stato !== 'pausa') return; stato = primaPausa; pann.hidden = true; comandi.accendi(stato === 'gara'); radice.focus?.(); }
 
   /** Aspetta che lottatori e arena siano arrivati, poi via. */
   async function combatti() {
@@ -177,16 +185,82 @@ export async function apri({ chiudi }) {
     try { await Promise.all([cambiaArena(), ...squadra().map(prendi)]); } catch (e) { intoppo(e); return; }
     if (!chiuso && stato === 'scelta') { if (arenaPronta === pref.arena && squadra().every((id) => attori[id])) comincia(); else { if (b) b.disabled = false; combatti(); } }
   }
-  function comincia() {
-    if (comandi.conTocco && !document.fullscreenElement) radice.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
-    const due = umani() === 2, ids = squadra(), n = ids.length; PASSO = [0, 0, 3.1, 2.75, 2.5][n]; INTRO = PASSO * n + FERMI; entrate.ferma(); colonne.forEach((c) => c.replaceChildren()); salta.textContent = comandi.conTocco ? 'Tocca per saltare' : 'Invio per saltare'; salta.hidden = false; grido.className = 'sm-grido';
-    partita = creaPartita({ lottatori: ids, vite: 3, seme: (random() * 1e9) | 0 }); partita.umani = due ? 2 : 1;
+
+  // ------------------------------------------------------------- in rete, uno contro uno (net.js porta i messaggi, rete.js fa i conti)
+  const Net = window.Net, VERS = document.querySelector('meta[name="versione"]')?.content ?? '', pulito = (n) => String(n ?? '').replace(/[<>&"']/g, '').trim().slice(0, 16) || 'Avversario';
+  const mioNome = () => { try { return pulito(JSON.parse(localStorage.getItem('stt_names'))[0]); } catch { return 'Avversario'; } };
+  function chiudiRete() { if (!rete) return; clearInterval(rete.battito); if (rete.fase === 'insieme') Net.send({ t: 's-addio' }); if (rete.fase !== 'menu') Net.close(); rete = duello = null; menuAperto = false; linea(''); }
+  /** Lo stato di chi parla, tutto intero e ripetuto ogni secondo: se un messaggio si perde, vale il prossimo. */
+  const dici = () => { if (rete?.fase === 'insieme') Net.send({ t: 's', v: VERS, nome: mioNome(), id: pref.squadra[0], arena: rete.io ? null : pref.arena, pronto: rete.pronto, carico: rete.carico, n: rete.n, via: rete.via }); };
+  const aggiornaScelta = () => { if (stato === 'scelta' && pann.classList.contains('sm-scelta')) scelta(); };
+  const linea = (t, uscita) => { const e = $('.sm-linea'), h = t && t + (uscita ? ' <button type="button" class="sm-b" data-s="lascia">Esci</button>' : ''); if (e.dataset.h === h) return; e.dataset.h = h; e.innerHTML = h; e.hidden = !t; };
+  function scegliMio(v) { const s = pref.squadra, k = s.indexOf(v); if (k >= 0) s[k] = s[0]; s[0] = v; disponi(); dici(); aggiornaScelta(); }
+  async function collega(codice) {
+    if (rete && rete.fase !== 'menu') return;
+    const q = rete = { fase: 'apro', io: codice === undefined ? 0 : 1, codice: '', scritto: codice, altro: null, pronto: false, carico: false, n: 0, via: null }; posto = q.io; scelta();
+    try { if (codice === undefined) { const c = await Net.host(daRete); if (rete !== q) return; q.codice = c; if (q.fase === 'apro') q.fase = 'attesa'; } else await Net.join(codice, daRete); if (rete !== q) return; q.battito = setInterval(dici, 1000); }
+    catch (e) { if (rete !== q) return; rete = { fase: 'menu', scritto: codice, errore: e.message }; posto = 0; disponi(); }
+    aggiornaScelta();
+  }
+  function daRete(e) {
+    if (!rete || chiuso) return;
+    if (e.type === 'connected') { rete.fase = 'insieme'; dici(); aggiornaScelta(); } else if (e.type === 'disconnected') { if (stato === 'scelta') { Object.assign(rete, { fase: 'attesa', altro: null, pronto: false, carico: false }); disponi(); aggiornaScelta(); } } else if (e.type === 'data' && e.data && typeof e.data === 'object') {
+      const m = e.data; if (m.t === 's') sentito(m); else if (m.t === 's-addio') congedo(`${rete.altro?.nome ?? 'L\'altro'} ha lasciato la partita.`); else if (m.t === 'hello') congedo('Questo codice è di una sfida con le carte: aprila da Gioca online.'); else if (duello && m.p === rete.n) duello.ricevi(m);
+    }
+  }
+  /** L'altro non c'è più: si torna alla scelta, o si resta sul finale se l'incontro era già deciso. */
+  function congedo(testo) {
+    chiudiRete(); posto = 0; if (stato === 'scelta') { rete = { fase: 'menu', errore: testo }; disponi(); aggiornaScelta(); } else if (stato === 'fine') { if (tScena > 3.1) finale(); } else {
+      stato = 'rotto'; entrate.ferma(); temi.svuota(); carta.className = 'sm-carta'; salta.hidden = true; comandi.accendi(false); mostra(`<div class="sm-menu"><h2>Incontro finito</h2><p>${testo}</p><button type="button" class="sm-b sm-primario" data-s="menu">Torna alla scelta</button><button type="button" class="sm-b" data-s="esci">Esci</button></div>`, 'sm-velo');
+    }
+  }
+  function sentito(m) {
+    if (m.v !== VERS) { congedo('I due giochi hanno versioni diverse: ricaricate la pagina su tutti e due i dispositivi e riprovate.'); return; }
+    if (!Object.hasOwn(SCHEDE, m.id)) return; const prima = JSON.stringify(rete.altro), eraId = rete.altro?.id;
+    const v = m.via; if (rete.io && rete.altro && v && v.n > rete.n && rete.carico && Array.isArray(v.ids) && v.ids.join() === squadra().join() && arenaPronta === v.arena && Number.isInteger(v.seme)) { parti(v); return; }
+    if (rete.io && !rete.carico && stato === 'scelta' && Number.isInteger(m.n)) rete.n = m.n;
+    rete.altro = { nome: pulito(m.nome), id: m.id, pronto: m.pronto === true && m.n === rete.n, carico: m.carico === true && m.n === rete.n };
+    if (rete.io && typeof m.arena === 'string' && Object.hasOwn(ARENE, m.arena) && m.arena !== pref.arena && (stato === 'scelta' || stato === 'fine')) { pref.arena = m.arena; if (stato === 'scelta') cambiaArena().catch(intoppo); }
+    if (rete.io && m.id === pref.squadra[0]) { rete.pronto = false; scegliMio(pref.squadra.find((id) => id !== m.id)); } // stesso lottatore: cede chi è entrato
+    if (!rete.altro.pronto) rete.carico = false;
+    if (stato === 'scelta' && eraId !== m.id) disponi();
+    carica(); via(); if (prima !== JSON.stringify(rete.altro)) { aggiornaScelta(); if (stato === 'fine' && tScena > 3.1) finale(); }
+  }
+  function diPronto(si) {
+    if (!rete || rete.fase !== 'insieme') return; rete.pronto = si; if (!si) rete.carico = false; if (si) schermoPieno();
+    dici(); carica(); via(); if (rete && stato === 'scelta') scelta(); else if (stato === 'fine') finale();
+  }
+  /** Quando tutti e due sono pronti si scarica quel che manca, poi lo si dice all'altro. */
+  async function carica() {
+    const q = rete; if (!q.pronto || !q.altro?.pronto || q.carico || q.lavora) return; q.lavora = true; const chi = squadra().join();
+    try { await Promise.all([cambiaArena(), ...squadra().map(prendi)]); } catch (e) { intoppo(e); return; } finally { q.lavora = false; }
+    if (rete !== q || !q.pronto || !q.altro?.pronto) return; if (chi !== squadra().join() || arenaPronta !== pref.arena) { carica(); return; } q.carico = true; dici(); via();
+  }
+  function via() { if (rete.io || !rete.carico || !rete.altro?.carico || !rete.pronto || !rete.altro.pronto || (stato !== 'scelta' && stato !== 'fine')) return; rete.via = { n: rete.n + 1, seme: (random() * 1e9) | 0, ids: squadra(), arena: pref.arena }; parti(rete.via); }
+  function parti(v) { rete.n = v.n; rete.pronto = rete.carico = rete.altro.pronto = rete.altro.carico = false; dici(); comincia(v); }
+  function pannelloRete() {
+    const q = rete, b = (s, t, primo) => `<button type="button" class="sm-b${primo ? ' sm-primario' : ''}" data-s="${s}">${t}</button>`, nota = (t) => `<span class="sm-nota" role="status">${t}</span>`;
+    if (!Net?.available()) return nota('Online non disponibile da qui: apri il gioco dal suo indirizzo.');
+    if (!q || q.fase === 'menu') return `${q?.errore ? nota(q.errore) : ''}${b('crea', 'Crea partita', true)}<span class="sm-entra"><input data-s="codice" maxlength="7" size="7" placeholder="Codice" aria-label="Codice della partita" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${pulito(q?.scritto ?? '').replace('Avversario', '')}">${b('entra', 'Entra')}</span>`;
+    if (q.fase === 'apro') return nota('Mi collego…') + b('lascia', 'Annulla');
+    if (q.fase === 'attesa') return q.codice ? nota(`Codice <b class="sm-codice">${q.codice}</b> Dallo a chi vuoi sfidare`) + (navigator.clipboard ? b('copia', 'Copia') : '') + b('lascia', 'Annulla') : nota('Collegamento perso, aspetto che torni…') + b('lascia', 'Annulla');
+    const chi = q.altro?.nome ?? 'l\'altro'; return nota(q.pronto ? (q.altro?.pronto ? 'Arrivano…' : `Aspetto ${chi}…`) : q.altro?.pronto ? `${chi} è pronto` : `Collegato con ${chi}`) + (q.pronto ? b('aspetta', 'Cambio idea') : b('pronto', 'Pronto!', true)) + b('lascia', 'Scollegati');
+  }
+
+  const schermoPieno = () => { if (comandi.conTocco && !document.fullscreenElement) radice.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); };
+  /** `v` c'è solo in rete: lottatori e seme uguali per tutti e due. */
+  function comincia(v) {
+    schermoPieno(); duello = null; menuAperto = false; fermoDa = 0; linea('');
+    const due = umani() === 2, ids = v?.ids ?? squadra(), n = ids.length; PASSO = [0, 0, 3.1, 2.75, 2.5][n]; INTRO = PASSO * n + FERMI; entrate.ferma(); temi.svuota(); colonne.forEach((c) => c.replaceChildren()); salta.textContent = comandi.conTocco ? 'Tocca per saltare' : 'Invio per saltare'; salta.hidden = false; grido.className = 'sm-grido';
+    partita = creaPartita({ lottatori: ids, vite: 3, seme: v?.seme ?? (random() * 1e9) | 0 }); partita.umani = due ? 2 : 1; temi.prepara(ids.flatMap((id) => Object.values(SCHEDE[id].speciali).map((k) => MOSSE[k].nome)));
+    if (v) { const n = v.n; partita.io = rete.io; duello = creaDuello({ partita, io: rete.io, manda: (m) => Net.send({ ...m, p: n }) }); }
     V = partita.lottatori.map((f, i) => Object.assign(vista(f.id, i, f.dir), { x: f.x, y: f.y, ax: f.x, ay: f.y }));
     acc = lento = zoom = scossa = 0; tScena = 0; stato = 'intro'; pann.hidden = true; document.activeElement?.blur(); comandi.accendi(false, due ? 2 : 1); traccia('capopalestra'); fx.scie.forEach((s) => s.clear());
     hud.innerHTML = partita.lottatori.map((f, i) => `<div class="sm-g g${i}"><img src="img/volti/${f.id}.jpg" alt=""><div><b>${SCHEDE[f.id].nome}</b><strong>0<sup>%</sup></strong><span class="sm-vite" aria-label="Vite"></span></div><em></em></div>`).join('');
-    hud.dataset.n = n; etich.innerHTML = ids.map((_, i) => `<span class="g${i}">${i < partita.umani ? (due ? 'G' + (i + 1) : 'TU') : 'CPU'}</span>`).join('');
+    hud.dataset.n = n; etich.innerHTML = ids.map((_, i) => `<span class="g${i}">${tuo(i) ? (due ? 'G' + (i + 1) : 'TU') : v ? rete.altro.nome : 'CPU'}</span>`).join('');
     partita.lottatori.forEach((_, i) => { V[i].hud = hud.children[i]; V[i].eti = etich.children[i]; scriviHud(i, true); }); hud.hidden = true; $('.sm-pausa').hidden = false; etich.hidden = true; aiuto.innerHTML = tasti(due); aiuto.hidden = true;
   }
+  const tuo = (i) => (partita.io === undefined ? i < partita.umani : i === partita.io);
   function scriviHud(i, tutto) {
     const f = partita.lottatori[i], v = V[i], n = Math.floor(f.danno), segno = `${n}|${f.vite}|${f.potenziato}|${Object.keys(EFFETTO).filter((e) => f[e] > 0)}`; if (segno === v.segno && !tutto) return;
     const s = v.hud.querySelector('strong'), su = n > v.danno; v.segno = segno; v.danno = n; s.firstChild.data = n; s.style.color = `hsl(${max(0, 46 - n * 0.36)} ${min(100, 20 + n)}% ${max(48, 92 - n * 0.3)}%)`;
@@ -212,7 +286,7 @@ export async function apri({ chiudi }) {
   function evento(e) {
     const f = partita.lottatori[e.i], v = V[e.i], T = TINTE[e.i];
     switch (e.tipo) {
-      case 'mossa': v.presi++; if (Object.values(SCHEDE[f.id].speciali).includes(f.mossa)) nomeMossa(e.i, f.mossa); suona('whoosh', 0.35); break;
+      case 'mossa': v.presi++; if (Object.values(SCHEDE[f.id].speciali).includes(f.mossa)) { nomeMossa(e.i, f.mossa); const n = MOSSE[f.mossa].nome; if (temi.ha(n) && v.l) { temi.inizia(n, v); v.tema = { n, mossa: f.mossa, presi: new Set(), partito: false }; } } suona('whoosh', 0.35); break;
       case 'salto': suona('jump', 0.4); if (e.doppio) fx.onde.burst(pav(f), T, { from: 0.2, to: 0.9, height: 0.25, duration: 0.3 }); else polvere(f, 7, { speed: 1.6, size: 0.5 }); break;
       case 'schivata': suona('dodge', 0.6); if (f.terra) polvere(f, 6, { speed: 1.5, size: 0.5 }); break;
       case 'rilascio': suona('whoosh', 1); if (e.carica > REG.carica * 0.4) { trema(0.12); fx.onde.burst(pav(f), T, { from: 0.3, to: 1.8, height: 0.5, duration: 0.35 }); } break;
@@ -220,18 +294,18 @@ export async function apri({ chiudi }) {
       case 'onda': suona('crash'); trema(0.55); fx.onde.burst({ x: e.x, y: e.y, z: 0 }, ORO, { from: 0.4, to: 3.4, height: 1, duration: 0.5 }); fx.polvere.burst({ x: e.x, y: e.y, z: 0 }, arena.polvere, 34, { speed: 6, size: 1.2 }); arena.impatto(e.x, e.y, ORO, 1.3); break;
       case 'fendente': if (e.lampo) { suona('magic', 0.8); const p = { x: f.x + f.dir * 1.2, y: f.y + 1.3, z: 0.2 }; fx.lampi.burst(p, 0xbfe9ff, 1.6); fx.onde.burst({ x: f.x + f.dir * 0.5, y: f.y + 1.3, z: 0 }, 0x9fe0ff, { from: 0.15, to: 1.1, height: 1.7, duration: 0.4, dir: { x: f.dir, y: 0, z: 0 } }); arena.impatto(p.x, p.y, 0x9fe0ff, 0.8); } else if (e.forte) suona('whoosh', 0.9); break;
       case 'colpo': {
-        const p = { x: e.x, y: e.y, z: 0.35 }, k = lim(e.danno / 18 + e.kb / 130, 0.35, 2.2), tinta = TINTE[e.da]; v.colpi++; v.lampo = min(1, 0.45 + k * 0.3); if (V[e.da]) V[e.da].l.stato.uAcceso.value = 0;
+        const p = { x: e.x, y: e.y, z: 0.35 }, k = lim(e.danno / 18 + e.kb / 130, 0.35, 2.2), tinta = TINTE[e.da]; v.colpi++; v.lampo = min(1, 0.45 + k * 0.3); { const T = V[e.da]?.tema; if (T && !T.presi.has(e.i)) { T.presi.add(e.i); temi.colpito(T.n, v, 0.7); temi.dopo(T.n, V[e.da]); } } if (V[e.da]) V[e.da].l.stato.uAcceso.value = 0;
         fx.lampi.burst(p, tinta, k * 1.25); fx.schegge.burst(p, k > 1 ? ORO : tinta, Math.round(5 + k * 12), 0.6 + k * 0.4); trema(0.1 + k * 0.28); bagliore = max(bagliore, k * 0.16);
         if (k > 0.9) { colpoVisivo = max(colpoVisivo, min(1, k * 0.5)); arena.impatto(e.x, e.y, tinta, min(1.5, k * 0.8)); const a = (e.ang ?? 40) * PI / 180, d = (e.dir ?? Math.sign(f.x - partita.lottatori[e.da].x)) || 1; fx.onde.burst(p, tinta, { from: 0.15, to: 1.1 * k, height: 1.6 * k, duration: 0.35, dir: { x: cos(a) * d, y: sin(a), z: 0.001 } }); }
         suona(e.forte ? 'bighit' : 'hit', min(1, 0.5 + k * 0.4)); if (k > 1 && comandi.conTocco) window.Sound?.buzz(25);
-        if (e.letale) { lento = 0.55; zoom = 1; colpoVisivo = 1; fuoco.set(e.x, e.y, 0); }
+        if (e.letale) { if (!duello) lento = 0.55; zoom = 1; colpoVisivo = 1; fuoco.set(e.x, e.y, 0); }
         if (e.combo > 2) conta(e.combo, e.da); break;
       }
       case 'parata': suona('shield', 1); fx.lampi.burst(centro(f), 0xffffff, 1.4, true); trema(0.2); urla('Parata perfetta', 'piccolo oro'); break;
       case 'guardia': suona('shield', 0.5); fx.scudi[e.i].material.uniforms.uBotta.value = 1; break;
       case 'corazza': suona('bump'); fx.lampi.burst(centro(f), ORO, 0.8, true); break;
       case 'effetto': { const male = MALANNI.includes(e.nome), c = male ? 0xb48cff : e.nome === 'calma' ? 0x8fe8d0 : ORO; suona(male ? 'stun' : 'buff', 0.8); fx.onde.burst(pav(f), c, { from: 0.25, to: 1.3, height: male ? 0.7 : 1.9, duration: 0.5 }); break; }
-      case 'muto': suona('shield', 0.4); if (e.i < partita.umani) urla('Speciali bloccate', 'piccolo'); break;
+      case 'muto': suona('shield', 0.4); if (tuo(e.i)) urla('Speciali bloccate', 'piccolo'); break;
       case 'veleno': v.lampo = max(v.lampo, 0.25); fx.schegge.burst(centro(f), 0x9be05a, 5, 0.5); break;
       case 'stordito': suona('stun'); fx.lampi.burst(centro(f, 1.9), ORO, 0.9, true); break;
       case 'prodigio': window.Sound?.prodigy?.(); urla('Prodigio!', 'piccolo oro'); break;
@@ -239,27 +313,36 @@ export async function apri({ chiudi }) {
       case 'atterra': polvere(f, e.forte ? 22 : 8, e.forte ? { speed: 4.5, size: 1.1 } : { speed: 1.8, size: 0.55 }); if (e.forte) { suona('bump'); trema(0.3); } break;
       case 'caduto': case 'bordo': suona('tap', 0.5); break;
       case 'fuori': {
-        suona('ko'); trema(1); if (!e.vite && e.i < partita.umani && L_vivi() > 1) setTimeout(() => { if (stato === 'gara') urla('Eliminato', 'piccolo'); }, 900); bagliore = 0.6; colpoVisivo = 0.8; const d = { x: -Math.sign(e.x) * (abs(e.x) > 16 ? 1 : 0.15), y: e.y < -5 ? 1 : e.y > 12 ? -1 : 0.12, z: 0.001 }, p = { x: lim(e.x, -15, 15), y: lim(e.y, -5, 12), z: 0 };
+        suona('ko'); trema(1); if (!e.vite && tuo(e.i) && L_vivi() > 1) setTimeout(() => { if (stato === 'gara') urla('Eliminato', 'piccolo'); }, 900); bagliore = 0.6; colpoVisivo = 0.8; const d = { x: -Math.sign(e.x) * (abs(e.x) > 16 ? 1 : 0.15), y: e.y < -5 ? 1 : e.y > 12 ? -1 : 0.12, z: 0.001 }, p = { x: lim(e.x, -15, 15), y: lim(e.y, -5, 12), z: 0 };
         for (const [a, b, h] of [[0.5, 3, 16], [0.3, 1.5, 24]]) fx.onde.burst(p, a > 0.4 ? T : 0xffffff, { from: a, to: b, height: h, duration: 0.9, dir: d });
         fx.lampi.burst(p, T, 5); fx.schegge.burst(p, T, 50, 1.8); if (e.vite > 0) urla('Fuori!', 'g' + e.i); if (comandi.conTocco) window.Sound?.buzz(80); break;
       }
       case 'rientro': suona('magic', 0.6); v.ax = v.x = f.x; v.ay = v.y = f.y; break;
-      case 'fine': stato = 'fine'; tScena = 0; lento = 1.4; comandi.accendi(false); etich.hidden = $('.sm-pausa').hidden = true; urla('Fine!'); break;
+      case 'fine': stato = 'fine'; menuAperto = false; pann.hidden = true; linea(''); tScena = 0; lento = 1.4; comandi.accendi(false); etich.hidden = $('.sm-pausa').hidden = true; urla('Fine!'); break;
     }
   }
 
   const L_vivi = () => partita.lottatori.filter((f) => f.vite > 0).length;
   function unPasso() {
     const L = partita.lottatori; L.forEach((f, i) => { V[i].ax = f.x; V[i].ay = f.y; V[i].primaStato = f.stato; });
-    const gioca = stato === 'gara', c = L.map((f, i) => (!gioca ? {} : i < partita.umani ? comandi.leggi(i) : comandiIA(partita, i, pref.livello)));
-    for (const e of passo(partita, c)) evento(e);
+    const gioca = stato === 'gara', c = L.map((f, i) => (!gioca || (duello && i) ? {} : i < partita.umani ? comandi.leggi(i) : comandiIA(partita, i, pref.livello)));
+    for (const e of duello && gioca ? duello.avanza(menuAperto ? {} : c[0]) : passo(partita, c)) evento(e);
     L.forEach((f, i) => { if (V[i].primaStato === 'steso' && f.stato === 'atterraggio') f.primaSteso = true; else if (f.stato !== 'atterraggio') f.primaSteso = false; if (hypot(f.x - V[i].ax, f.y - V[i].ay) > 1.6) { V[i].ax = f.x; V[i].ay = f.y; } });
+  }
+
+  /** In rete: prima si corregge quello che si era indovinato male, poi si va avanti se l'altro non è troppo indietro. */
+  function passiRete(dt) {
+    const prima = partita.lottatori.map((f) => [f.x, f.y]), ev = duello.correggi(); partita = duello.p;
+    partita.lottatori.forEach((f, i) => { const v = V[i], x = f.x - prima[i][0], y = f.y - prima[i][1]; if (!x && !y) return; v.ax += x; v.ay += y; if (hypot(x, y) < 3) { v.ex -= x; v.ey -= y; } }); // il corpo scivola al posto giusto, non salta
+    ev.forEach(evento); acc = min(acc + dt * (duello?.ritmo ?? 1), 0.1);
+    while (acc >= TICK && stato === 'gara') { if (duello.attesa) { acc = 0; break; } acc -= TICK; unPasso(); }
+    duello.batti(); fermoDa = duello.attesa ? fermoDa + dt : 0; if (stato === 'gara') linea(fermoDa > 0.6 ? `Aspetto ${rete.altro.nome}…` : '', fermoDa > 6);
   }
 
   // ------------------------------------------------------------- camera
   const vai = new THREE.Vector3(), vMira = new THREE.Vector3();
   /** Distanza della camera nella schermata di scelta: ci devono stare tutti, in piedi e in larghezza. */
-  const lontano = () => max(6.6, (pref.quanti * LARGO + 1.2) / (0.536 * cam.aspect));
+  const lontano = () => max(6.6, (quanti() * LARGO + 1.2) / (0.536 * cam.aspect));
   function regia(dt) {
     let presa = 5, fov = 30; const stretto = cam.aspect < 1.9 ? 1 : 0.94;
     if (stato === 'scelta' || !partita) { const t = tempo * 0.16; const d = lontano(); vai.set(sin(t) * 0.45, 1.25 + sin(t * 1.7) * 0.05, d); vMira.set(0, d * 0.09, 0); presa = 3; } else if (stato === 'intro' || (stato === 'pausa' && primaPausa === 'intro')) {
@@ -289,7 +372,7 @@ export async function apri({ chiudi }) {
       const inScena = partita && (stato === 'intro' || (stato === 'pausa' && primaPausa === 'intro')), turno = inScena ? tScena - i * PASSO : 0, solo = inScena && tScena < PASSO * V.length;
       const arriva = solo && turno >= 0 && turno < PASSO ? entrate.stato(v.id, turno, partita.lottatori[i].dir) : null; let forza;
       const f = v.finto ?? (arriva ? Object.assign(finto(partita.lottatori[i].dir), { scudo: REG.scudo }, arriva) : partita.lottatori[i]), g = v.l.gruppo, fermo = f.fermo > 0;
-      if (solo) { v.x = arriva?.x ?? 0; v.y = arriva?.y ?? 0; } else if (partita) { v.x = v.ax + (f.x - v.ax) * a; v.y = v.ay + (f.y - v.ay) * a; }
+      if (solo) { v.x = arriva?.x ?? 0; v.y = arriva?.y ?? 0; } else if (partita) { v.x = v.ax + (f.x - v.ax) * a; v.y = v.ay + (f.y - v.ay) * a; if (v.ex || v.ey) { v.ex = damp(v.ex, 0, 14, dt); v.ey = damp(v.ey, 0, 14, dt); v.x += v.ex; v.y += v.ey; } }
       const visto = v.finto || (solo ? turno >= 0 && turno < PASSO : !inAttesa(f)); g.visible = !!visto;
       if (solo) { if (!arriva) { v.saluto ??= turno; forza = 'saluto'; f.tScena = turno - v.saluto; } } else if (stato === 'fine' && i === partita.vincitore && f.terra && tScena > 1.2) { forza = 'vittoria'; f.tScena = tScena - 1.1; }
       f.presiId = v.presi; f.colpoId = v.colpi; f.resto = fermo ? 0 : a;
@@ -302,6 +385,9 @@ export async function apri({ chiudi }) {
       v.lampo = damp(v.lampo, 0, 13, dt); const inv = f.inv > 0 && f.stato !== 'schivata' && f.stato !== 'bordo' ? 0.18 + 0.16 * sin(tempo * 16) : 0;
       v.l.stato.uAcceso.value = max(v.lampo, inv, f.carica > 0 ? 0.12 + 0.12 * sin(tempo * 40) : 0); v.l.stato.uLampo.value.setHex(f.carica > 0 ? ORO : 0xffffff);
       const mossa = f.stato === 'mossa' ? MOSSE[f.mossa] : null; let ossa = null;
+      if (v.tema) { // l'effetto a tema: parte poco prima del colpo e se ne va con la mossa
+        const h = mossa?.colpi[0]; if (!mossa || f.mossa !== v.tema.mossa) { temi.finisci(v, 0.25); v.tema = null; } else if (!v.tema.partito && f.t >= (h?.da ?? mossa.dura * 0.4) - 10) { v.tema.partito = true; const j = partita.lottatori.findIndex((q, n) => n !== i && !inAttesa(q) && (q.x - f.x) * f.dir > 0 && abs(q.x - f.x) < 3.2 && abs(q.y - f.y) < 1.4); temi.lancia(v.tema.n, v, V[j], { x: v.x + f.dir * 2.3, y: v.y, z: 0 }, 0.24); }
+      }
       if (mossa) mossa.colpi.forEach((h, n) => { if (!mossa.dona && f.t >= h.da - 4 && f.t <= h.a + 1) { let o = v.l.arto[origine(f.mossa)][n]; if (f.dir < 0) o = o.slice(0, -1) + (o.endsWith('L') ? 'R' : 'L'); ossa = [v.l.ossa[(o.startsWith('mano') ? 'avambraccio' : 'stinco') + o.slice(-1)], v.l.ossa[o]]; } });
       if (v.l.arnese) v.l.arnese.visible = !!mossa?.arnese;
       if (ossa) g.updateMatrixWorld(true); fx.scie[i].update(ossa, f.potenziato ? ORO : TINTE[i], fermo ? 0 : dt);
@@ -327,27 +413,27 @@ export async function apri({ chiudi }) {
         const id = partita.lottatori[i].id; if (passa(PASSO * i) || (i === 0 && p === 0)) { entrate.inizia(id, partita.lottatori[i].dir); carta.className = 'sm-carta'; }
         if (passa(PASSO * i + ENTRATE[id].colpo)) { carta.className = 'sm-carta'; void carta.offsetWidth; carta.style.setProperty('--c', '#' + ENTRATE[id].colore.toString(16).padStart(6, '0')); carta.innerHTML = `<span class="sm-tratto"></span><b>${lettere(SCHEDE[id].nome)}</b><small>${TITOLI[id]}</small>`; carta.className = `sm-carta su g${i}`; }
       }
-      if (passa(PASSO * partita.lottatori.length)) { entrate.ferma(); carta.className = 'sm-carta'; salta.hidden = true; for (const v of V) v.anim.passo(finto(1), 1); }
+      if (passa(PASSO * partita.lottatori.length)) { entrate.ferma(); temi.svuota(); carta.className = 'sm-carta'; salta.hidden = true; for (const v of V) v.anim.passo(finto(1), 1); }
       if (passa(INTRO - FERMI + 0.1)) { hud.hidden = etich.hidden = false; aiuto.hidden = comandi.conTocco; }
-      if (tScena >= INTRO) { stato = 'gara'; hud.hidden = etich.hidden = false; comandi.accendi(true); urla('Combatti!'); suona('event'); if (document.hidden) pausa(); }
-    } else if (stato === 'fine') { const p = tScena; tScena += d0; if (p < 1.5 && tScena >= 1.5) { hud.hidden = true; const mio = partita.vincitore < partita.umani; traccia(mio ? 'vittoria' : 'tempio'); if (!mio) suona('lose'); } if (p < 3.1 && tScena >= 3.1) finale(); }
+      if (tScena >= INTRO) { stato = 'gara'; hud.hidden = etich.hidden = false; comandi.accendi(!menuAperto); urla('Combatti!'); suona('event'); if (document.hidden && !duello) pausa(); }
+    } else if (stato === 'fine') { duello?.batti(); const p = tScena; tScena += d0; if (p < 1.5 && tScena >= 1.5) { hud.hidden = true; const mio = tuo(partita.vincitore); traccia(mio ? 'vittoria' : 'tempio'); if (!mio) suona('lose'); } if (p < 3.1 && tScena >= 3.1) finale(); }
     let a = 1;
-    if (partita && (stato === 'gara' || stato === 'fine')) { const /* senza più giocatori in campo si va svelti */ guarda = stato === 'gara' && partita.lottatori.slice(0, partita.umani).every((f) => f.vite <= 0); acc = min(acc + dg * (guarda ? 2.5 : 1), 0.1); while (acc >= TICK) { acc -= TICK; unPasso(); } a = acc / TICK; partita.lottatori.forEach((_, i) => scriviHud(i)); if (partita.t > 20 * 60 || partita.finita) aiuto.hidden = true; }
+    if (duello && stato === 'gara') { passiRete(d0); a = acc / TICK; partita.lottatori.forEach((_, i) => scriviHud(i)); if (partita.t > 20 * 60) aiuto.hidden = true; } else if (partita && (stato === 'gara' || stato === 'fine')) { const /* senza più giocatori in campo si va svelti */ guarda = stato === 'gara' && partita.lottatori.slice(0, partita.umani).every((f) => f.vite <= 0); acc = min(acc + dg * (guarda ? 2.5 : 1), 0.1); while (acc >= TICK) { acc -= TICK; unPasso(); } a = acc / TICK; partita.lottatori.forEach((_, i) => scriviHud(i)); if (partita.t > 20 * 60 || partita.finita) aiuto.hidden = true; }
     scossa = damp(scossa, 0, 6, d0); zoom = lento > 0 ? 1 : damp(zoom, 0, 4, d0); bagliore = damp(bagliore, 0, 7, d0); colpoVisivo = damp(colpoVisivo, 0, 8, d0);
-    regia(d0); anima(dg, a); arena?.aggiorna(dg, tempo); fx.schegge.update(dg); fx.polvere.update(dg); fx.lampi.update(dg); fx.onde.update(dg); segni?.aggiorna(dg); entrate?.aggiorna(d0, partita && stato === 'intro' && tScena < PASSO * V.length ? tScena % PASSO : null, tempo); etichette();
+    regia(d0); anima(dg, a); temi?.aggiorna(dg); arena?.aggiorna(dg, tempo); fx.schegge.update(dg); fx.polvere.update(dg); fx.lampi.update(dg); fx.onde.update(dg); segni?.aggiorna(dg); entrate?.aggiorna(d0, partita && stato === 'intro' && tScena < PASSO * V.length ? tScena % PASSO : null, tempo); etichette();
     const g = pipeline.grade.uniforms; g.uTime.value = tempo; g.uImpact.value = colpoVisivo; pipeline.volume.uniforms.uTime.value = tempo; pipeline.bloom.strength = (arena?.bloom ?? 0.3) + bagliore;
     shared.uPunti.value = renderer.domElement.height / 1080;
     if (colpoVisivo > 0.02 && partita) { vv.copy(fuoco).project(cam); g.uCenter.value.set(lim(vv.x * 0.5 + 0.5, 0, 1), lim(vv.y * 0.5 + 0.5, 0, 1)); }
     pipeline.composer.render(dt);
   }
   function finale() {
-    const L = partita.lottatori, f = L[partita.vincitore], io = partita.umani === 2 ? '' : partita.vincitore === 0 ? 'Hai vinto' : 'Hai perso', m = Math.floor(partita.t / 3600), s = Math.floor(partita.t / 60) % 60;
+    const L = partita.lottatori, f = L[partita.vincitore], io = partita.umani === 2 ? '' : tuo(partita.vincitore) ? 'Hai vinto' : 'Hai perso', m = Math.floor(partita.t / 3600), s = Math.floor(partita.t / 60) % 60;
     const punti = L.length === 2 ? `${f.kos} a ${L[1 - f.i].kos}` : 'Fuori dal campo: ' + [...L].sort((a, b) => b.kos - a.kos).map((q) => `${q.nome.split(' ')[0]} ${q.kos}`).join(', ');
-    mostra(`<div class="sm-esito g${partita.vincitore}"><small>${io || 'Vince'}</small><h2>${SCHEDE[f.id].nome}</h2><p>${f.vite} ${f.vite === 1 ? 'vita rimasta' : 'vite rimaste'} · ${punti} · ${m}:${String(s).padStart(2, '0')}</p><div><button type="button" class="sm-b sm-primario" data-s="rivincita">Rivincita</button><button type="button" class="sm-b" data-s="menu">Cambia lottatori</button><button type="button" class="sm-b" data-s="esci">Esci</button></div></div>`, 'sm-finale');
+    mostra(`<div class="sm-esito g${partita.vincitore}"><small>${io || 'Vince'}</small><h2>${SCHEDE[f.id].nome}</h2><p>${f.vite} ${f.vite === 1 ? 'vita rimasta' : 'vite rimaste'} · ${punti} · ${m}:${String(s).padStart(2, '0')}</p>${partita.io === undefined ? '' : `<p>${!rete ? 'L\'altro giocatore ha lasciato la partita.' : rete.pronto ? `Aspetto ${rete.altro?.nome}…` : rete.altro?.pronto ? `${rete.altro.nome} vuole la rivincita` : ''}</p>`}<div>${partita.io !== undefined && (!rete || rete.pronto) ? '' : '<button type="button" class="sm-b sm-primario" data-s="rivincita">Rivincita</button>'}<button type="button" class="sm-b" data-s="menu">Cambia lottatori</button><button type="button" class="sm-b" data-s="esci">Esci</button></div></div>`, 'sm-finale');
   }
   function giro(ora) {
     raf = requestAnimationFrame(giro); const dt = (ora - ultimo) / 1000; ultimo = ora;
-    if (dt <= 0) return; adatta(); if (leggera && innerHeight > innerWidth) { if (stato === 'gara') pausa(); return; } // telefono in verticale: si aspetta che venga girato
+    if (dt <= 0) return; adatta(); if (leggera && innerHeight > innerWidth) { if (stato === 'gara' && !duello) pausa(); return; } // telefono in verticale: si aspetta che venga girato
     fotogramma(min(dt, 0.1)); pipeline.governor.sample(dt);
   }
 

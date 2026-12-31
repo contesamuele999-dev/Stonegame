@@ -92,6 +92,25 @@ export const MOSSE = {
   mortaio: { nome: 'Il Guardiano pesta il mortaio', cinese: '金剛搗碓', dura: 52, colpi: [c(22, 25, 0.1, 0.45, 0.7, 14, 80, 40, 80), c(22, 28, 0.2, 0.15, 1.9, 8, 72, 44, 60, { terra: true })], onda: 22, inAria: 'ariaGiu' },
 };
 
+/** Le figure dell'attacco normale nelle sfide con le carte: solo Taijiquan stile Chen, dalla Laojia Yilu e dalla Paochui (Erlu).
+    [nome, ideogrammi, mossa che ha già la posa oppure niente se la posa è sua, colpi, durata]. In Smash non si usano. */
+const FIGURE_CHEN = {
+  yanshou: ['Pugno coperto', '掩手肱拳', 'avanti'], danbian: ['Frusta semplice', '單鞭', 'frusta'], daodui: ['Il Guardiano pesta il mortaio', '金剛搗碓', 'mortaio', [c(22, 26, 0.5, 0.5, 0.7, 14, 80, 40, 80)]],
+  xuanfeng: ['Calcio del turbine', '旋風腳', 'turbine'], chuansuo: ['La fanciulla di giada alla spola', '玉女穿梭', 'spola'], diecha: ['Il drago striscia a terra', '雀地龍', 'drago'],
+  duli: ["Il gallo d'oro su una zampa", '金雞獨立', 'su', [c(6, 11, 0.5, 1.4, 0.55, 8, 86, 34, 78)]], erqi: ['Doppio calcio', '二起腳', 'forteSu'], saotang: ['Spazzata a ruota', '掃蹚腿', 'forteGiu', [c(10, 13, 0.9, 0.25, 0.52, 13, 30, 30, 82)]],
+  dangtou: ['Cannone frontale', '當頭炮', 'forte'], shunluan: ['Il gomito segue la fenice', '順鸞肘', 'corsa'], beizhe: ['Spallata con la schiena', '背折靠', 'spallata', [c(19, 26, 0.55, 1.15, 0.56, 12, 36, 34, 78)]],
+  shuangtui: ['Spinta a due mani', '雙推手', 'jab3'], tuishan: ['Abbracciare la testa e spingere la montagna', '抱頭推山', 'rimprovero', [c(15, 20, 0.95, 1.25, 0.6, 9, 36, 32, 66)]],
+  lanzha: ['Rimboccarsi la veste', '懶扎衣', null, [c(17, 21, 0.95, 1.25, 0.5, 10, 38, 30, 80)], 44], liufeng: ['Sei chiusure e quattro sigilli', '六封四閉', null, [c(19, 23, 0.8, 1.05, 0.5, 10, 38, 30, 80)], 46],
+  baie: ["L'oca bianca apre le ali", '白鵝亮翅', null, [c(16, 20, 0.7, 1.5, 0.55, 10, 60, 30, 80)], 44], xiexing: ['Passo obliquo', '斜行', null, [c(18, 22, 0.9, 1.2, 0.5, 10, 38, 30, 80)], 46],
+  pieshen: ['Pugno che ruota il corpo', '撇身捶', null, [c(17, 21, 0.75, 1.35, 0.5, 11, 50, 30, 80)], 46], qinglong: ["Il drago verde esce dall'acqua", '青龍出水', null, [c(16, 19, 0.9, 1.0, 0.5, 11, 40, 30, 80)], 42],
+  tanma: ['Accarezzare il cavallo', '高探馬', null, [c(16, 20, 0.9, 1.4, 0.5, 10, 45, 30, 80)], 42], dengyi: ['Calcio col tallone', '蹬一根', null, [c(17, 21, 0.95, 1.2, 0.5, 12, 34, 32, 84)], 48],
+  cajiao: ['Calcio strofinato', '擦腳', null, [c(15, 19, 0.8, 1.6, 0.55, 11, 66, 30, 82)], 44], jidi: ['Pugno a terra', '擊地捶', null, [c(18, 22, 0.6, 0.5, 0.55, 12, -60, 30, 80)], 48],
+  yema: ['Separare la criniera al cavallo', '野馬分鬃', null, [c(17, 22, 0.8, 1.35, 0.55, 11, 52, 30, 82)], 46], yunshou: ['Mani di nuvola', '雲手', null, [c(12, 15, 0.7, 1.35, 0.5, 5, 60, 20, 30), c(25, 29, 0.75, 1.35, 0.5, 8, 42, 30, 80, { g: 1 })], 48],
+  bailian: ['Doppio calcio del loto', '雙擺蓮', null, [c(17, 22, 0.8, 1.35, 0.55, 12, 60, 30, 84)], 48],
+};
+for (const [k, [nome, cinese, come, colpi, dura]] of Object.entries(FIGURE_CHEN)) MOSSE[k] = { ...(come ? MOSSE[come] : { dura }), nome, cinese, ...(come && { come }), ...(colpi && { colpi }) };
+export const FIGURE = Object.keys(FIGURE_CHEN);
+
 export const COMANDI = {
   leggero: { fermo: 'jab1', avanti: 'avanti', dietro: 'avanti', su: 'su', giu: 'giu' },
   forte: { fermo: 'forte', avanti: 'forte', dietro: 'forte', su: 'forteSu', giu: 'forteGiu' },

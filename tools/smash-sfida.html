@@ -12,5 +12,21 @@ const comune = { viewer: 0, terrain: q('terreno', 'lancenigo'), speed: 1, contro
 const p = Q.has('ingresso') ? S.intro({ ...comune, fighters: q('ingresso').split(',').map((c, i) => carta(c, i % 2)) })
   : S.play({ ...comune, attacker: carta(q('chi', 'elia'), nemico), partner: q('coppia') ? carta(q('coppia'), nemico) : null, fusion: q('fusione') ? { ...carta(q('chi', 'elia'), nemico), name: q('fusione'), fusion: q('coppia') } : null, move: q('mossa', 'Attacco'), label: q('mossa', 'Attacco'), targets: q('su', 'chen').split(',').filter(Boolean).map((c) => ({ ...carta(c, q('amici') ? nemico : 1 - nemico), ally: !!q('amici'), out })), self: q('me') ? { [q('me').split(':')[0]]: +q('me').split(':')[1] || true } : null, flags: Object.fromEntries(q('segni', '').split(',').filter(Boolean).map((f) => [f, f === 'formula' ? 'Yamete kudasai' : true])), finisher: !!q('finale') });
 let finita = false; p.then(() => { finita = true; }); while (!S.prova.attori.length && !finita) await new Promise((r) => setTimeout(r, 4)); S.prova.ferma(); window.S = S; window.vai = async (s) => { for (let k = 0; k < s * 60 && !finita; k++) { S.prova.vai(1 / 60); for (let j = 0; j < 8; j++) await null; } };
-await vai(+q('t', 1)); document.title = finita ? 'finita' : 'pronto'; (function resta() { S.prova.pipeline.composer.render(); requestAnimationFrame(resta); })();
+await vai(+q('t', 1)); document.title = finita ? 'finita' : 'pronto'; (function resta() { if (window.fermo) return; S.prova.pipeline.composer.render(); requestAnimationFrame(resta); })();
+/** Foglio di provini: provini([[mossa, chi, coppia?],…], [istanti]) mette le scene una accanto all'altra in un'unica immagine. */
+window.provini = async (elenco, istanti, w = 480, h = 300) => {
+  const col = Math.max(1, Math.floor(innerWidth / (w * istanti.length))), f = document.createElement('canvas'); f.width = innerWidth; f.height = innerHeight; f.style.cssText = 'position:fixed;inset:0;z-index:9999'; document.body.append(f); const g = f.getContext('2d'), err = [];
+  window.fermo = true; const C = S.prova.pipeline.composer, disegna = C.render.bind(C); C.render = () => {}; S.skip(); await p; const r = S.prova.renderer, tela = r.domElement; document.querySelector('.sf').style.cssText = `width:${w * 1.5}px;height:${h * 1.5}px;right:auto;bottom:auto`;
+  for (const [i, [mossa, chi, coppia]] of elenco.entries()) {
+    let fatto = false; const su = chi === 'chen' ? 'elia' : 'chen', q = S.play({ ...comune, attacker: carta(chi, 0), partner: coppia ? carta(coppia, 0) : null, move: mossa, label: mossa, targets: SOLO.has(mossa) ? [] : [{ ...carta(su, 1), out: { dmg: 30 } }], self: null, flags: {} }).then(() => { fatto = true; });
+    while (!S.prova.attori.length && !fatto) await new Promise((k) => setTimeout(k, 4)); S.prova.ferma(); let ora = 0;
+    for (const [k, t] of istanti.entries()) {
+      for (; ora < t * 60 && !fatto; ora++) { S.prova.vai(1 / 60); for (let j = 0; j < 8; j++) await null; } if (fatto) { err.push(mossa + ' finita prima di ' + t); break; }
+      disegna(); const x = (i % col) * w * istanti.length + k * w, y = Math.floor(i / col) * h; g.drawImage(tela, x, y, w, h); if (!k) { g.fillStyle = '#000a'; g.fillRect(x, y, 230, 20); g.fillStyle = '#fff'; g.font = '14px sans-serif'; g.fillText(mossa, x + 5, y + 15); }
+    }
+    S.skip(); await q;
+  }
+  return err;
+};
+const SOLO = new Set(Object.entries(Arena3D.MOVES).filter(([, m]) => ['meditate', 'powerup', 'sumo', 'stomp', 'vanish'].includes(m.anim)).map(([n]) => n));
 </script>

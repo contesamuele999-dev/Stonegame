@@ -26,6 +26,9 @@ Gioco di carte digitale per la palestra **Stone Temple Tao**, giocabile dal tele
 
 Dal menu iniziale, "👊 Stone Temple Smash": picchiaduro 2.5D di Kung Fu con tutte le 41 carte pubbliche, da 2 a 4 lottatori e quattro arene (tempio, palestra di Lancenigo, Chenjiagou, parco inglese). Ogni colpo alza la percentuale, chi esce dal ring perde una vita (tre a testa). Contro il computer o in due sullo stesso computer (tastiera e joystick); sul telefono in orizzontale con levetta e pulsanti.
 
+- **Online**: uno contro uno su due dispositivi, con il codice partita. `rete.js` fa girare la stessa partita sui due lati e scambia solo i comandi; quando un comando arriva tardi torna indietro e corregge.
+- **Mosse a tema**: `temi.js` ha il copione di ogni mossa speciale (cosa compare addosso, cosa vola, cosa resta sul bersaglio), `oggetti.js` gli oggetti 3D fatti dal codice. Una carta nuova ha bisogno di una riga per mossa in `TEMI`: `node tools/test-temi.mjs` dice se ne manca una.
+- **Attacco normale delle sfide**: le figure stile Chen stanno in `FIGURE_CHEN` (`regole.js`), quelle con le armi in `FIGURE_ARMI` (`armi.js`).
 - I file stanno in `smash/` e si scaricano solo quando servono (ogni personaggio pesa circa 2 MB, poi resta sul telefono). `regole.js` ha mosse, fisica e computer (senza grafica), `schede.js` i lottatori presi dalle altre carte, `gioco.js` il ciclo di gioco e le schermate, `sfida.js` le scene delle sfide con le carte, `arena.js` e `arene/` i luoghi, `pose.js` le animazioni, `entrate.js` gli ingressi, `armi.js` le armi, `lottatore.js` il personaggio, `comandi.js` tastiera, joystick e tocco, `motore/` luci e materiali.
 - `node tools/test-smash.mjs [parte del nome]` controlla le regole; `node tools/smash-tara.mjs 0` misura l'equilibrio tra tutti i lottatori, con un numero più alto ritrova i pesi in `TARATURA`.
 - I personaggi nascono dalle carte: misure e colori in `tools/smash-persone.json`, poi `python tools/smash-volti.py` e `node tools/smash-scolpisci.mjs` rifanno `smash/modelli/`. Tutto sul computer, nessuna foto esce.
@@ -426,7 +429,7 @@ Il collegamento passa per Supabase Realtime (WebSocket, canale broadcast con pre
 | `audio/liming/` | le grida originali del Maestro Liming Yue (tagliate dal LimingPack) e il remix `remix.mp3`, musica della sfida nella Grotta dei Sussurri |
 | `net.js` | partite online tra due telefoni (Supabase Realtime) |
 | `sw.js`, `manifest.webmanifest` | app installabile e funzionamento offline |
-| `smash/` | personaggi, arene e scene 3D, e il picchiaduro |
+| `smash/` | personaggi, arene, scene 3D ed effetti delle mosse, e il picchiaduro |
 | `vendor/three180.js` | Three.js r180 (grafica 3D), incluso così il gioco funziona anche offline |
 | `img/` | carte originali ridimensionate; `img/volti/` i ritagli per le miniature, `img/arene/` le palestre |
 | `tools/simulate.js` | simulatore di bilanciamento |

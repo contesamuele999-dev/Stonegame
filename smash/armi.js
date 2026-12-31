@@ -41,8 +41,13 @@ export function creaArma(id) {
 
 export function liberaArma(a) { a.gruppo.removeFromParent(); a.gruppo.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); }
 
-/** Il nome dell'attacco base con l'arma in mano. */
-export const NOMI_ARMI = {
-  jian: ['Stoccata di spada', '刺劍'], shuangjian: ['Doppia spada', '雙劍'], dao: ['Fendente di sciabola', '劈刀'], shuangdao: ['Doppia sciabola', '雙刀'],
-  qiang: ['Affondo di lancia', '中平槍'], dadao: ['Fendente di alabarda', '春秋大刀'], qimeigun: ['Colpo di bastone', '劈棍'], dagan: ["Scossa dell'asta lunga", '抖桿'],
+/** L'attacco normale con l'arma in mano: figure delle forme con armi dello stile Chen. [nome, ideogrammi, gesto del corpo] */
+export const FIGURE_ARMI = {
+  jian: [["Il drago verde esce dall'acqua", '青龍出水', 'avanti'], ["L'immortale indica la via", '仙人指路', 'annotazione'], ['Il serpente bianco mostra la lingua', '白蛇吐信', 'annotazione'], ['Nezha scruta il mare', '哪吒探海', 'jidi']],
+  shuangjian: [['Il serpente bianco mostra la lingua', '白蛇吐信', 'annotazione'], ["Il drago verde esce dall'acqua", '青龍出水', 'avanti']],
+  dao: [['Il vento disperde i fiori caduti', '風捲殘花', 'frusta'], ['Le nuvole bianche coprono la cima', '白雲蓋頂', 'jidi'], ["Il drago verde esce dall'acqua", '青龍出水', 'avanti']],
+  shuangdao: [['Le nuvole bianche coprono la cima', '白雲蓋頂', 'jidi'], ["Il drago verde esce dall'acqua", '青龍出水', 'avanti']],
+  qiang: [['Affondo a mezza altezza', '中平槍', 'avanti'], ['Lo Yaksha scruta il mare', '夜叉探海', 'annotazione']],
+  dadao: [['Guan Yu solleva la grande lama', '關聖提刀', 'avanti'], ['La scimmia bianca trascina la lama', '白猿拖刀', 'annotazione']],
+  qimeigun: [['Il bastone della scimmia bianca', '白猿棍', 'avanti']], dagan: [["Scossa dell'asta lunga", '抖大桿', 'avanti']],
 };

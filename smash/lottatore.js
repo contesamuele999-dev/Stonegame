@@ -61,10 +61,13 @@ function materiale(stato, parametri, { uniformi = {}, colore = '', rilievo = '',
       // il riflesso invece si ferma dove finisce la luce, altrimenti sui bordi esplode
       .replace('directSpecular += irradiance *', 'directSpecular += dotNL * directLight.color *'));
     f = f.replace('#include <common>', `#include <common>
-        varying vec4 vEx;varying vec3 vP,vN0;uniform vec3 uRimDir,uRim,uFill,uLampo;uniform float uAcceso;${Object.keys(uniformi).map((k) => `uniform ${uniformi[k].value?.isTexture ? 'sampler2D' : uniformi[k].value?.isColor || uniformi[k].value?.isVector3 ? 'vec3' : uniformi[k].value?.isVector4 ? 'vec4' : 'float'} ${k};`).join('')}`)
+        varying vec4 vEx;varying vec3 vP,vN0;uniform vec3 uRimDir,uRim,uFill,uLampo;uniform float uAcceso;uniform vec3 uMuta;uniform vec4 uMutaK;uniform vec2 uMutaY;${Object.keys(uniformi).map((k) => `uniform ${uniformi[k].value?.isTexture ? 'sampler2D' : uniformi[k].value?.isColor || uniformi[k].value?.isVector3 ? 'vec3' : uniformi[k].value?.isVector4 ? 'vec4' : 'float'} ${k};`).join('')}`)
       .replace('#include <normal_pars_fragment>', `#include <normal_pars_fragment>\n${RUMORE}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\nfloat scuro=vEx.x;${colore}\ndiffuseColor.rgb*=mix(.45,1.,scuro);`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${rilievo}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\nfloat scuro=vEx.x;${colore}
+        float muta=uMutaK.x*smoothstep(uMutaY.x,uMutaY.x+.08,vP.y)*(1.-smoothstep(uMutaY.y-.04,uMutaY.y,vP.y));
+        if(muta>.001){float lu=dot(diffuseColor.rgb,vec3(.3,.6,.1)),ve=abs(ns(vP*22.+ns(vP*9.)*3.)-.5);diffuseColor.rgb=mix(diffuseColor.rgb,uMuta*(.5+.8*smoothstep(0.,.5,lu))*(1.-uMutaK.w*.5*smoothstep(.05,.0,ve)),muta);}
+        diffuseColor.rgb*=mix(.45,1.,scuro);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${rilievo}\nmetalnessFactor=mix(metalnessFactor,uMutaK.y,muta);roughnessFactor=mix(roughnessFactor,uMutaK.z,muta);`)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=scuro;reflectedLight.indirectSpecular*=scuro*scuro;')
       .replace('#include <emissivemap_fragment>', `{vec3 vd=normalize(vViewPosition);float fr=pow(1.-clamp(dot(vd,normal),0.,1.),3.);vec3 rd=normalize((viewMatrix*vec4(uRimDir,0.)).xyz);
         totalEmissiveRadiance+=uRim*fr*smoothstep(-.25,.75,dot(normal,rd))*scuro*(diffuseColor.rgb*.75+.08);
@@ -159,7 +162,7 @@ export async function caricaLottatore(id, abito) {
   const [{ info, pezzi }, mani, foto] = await Promise.all([apri(`${id}.bin`), (maniPronte ??= apri('mani.bin').catch((e) => { maniPronte = null; throw e; })), new THREE.TextureLoader().loadAsync(new URL(`${id}-volto.webp`, BASE).href)]);
   if (abito) Object.assign(info.abito, abito);
   foto.colorSpace = THREE.SRGBColorSpace; foto.anisotropy = 8;
-  const stato = { uLampo: { value: new THREE.Color(1, 1, 1) }, uAcceso: { value: 0 } };
+  const stato = { uLampo: { value: new THREE.Color(1, 1, 1) }, uAcceso: { value: 0 }, uMuta: { value: new THREE.Color() }, uMutaK: { value: new THREE.Vector4() }, uMutaY: { value: new THREE.Vector2(-1, 9) } }; // uMuta: la materia di cui diventa il corpo, vedi temi.js
   const M = materiali(info, foto, stato), gruppo = new THREE.Group(), corpo = new THREE.Group();
   gruppo.add(corpo);
   const ossa = info.ossa.map(() => new THREE.Bone()), O = {}, A = {};

@@ -6,6 +6,15 @@
 window.NOVITA = [
   {
     data: '2026-12-31',
+    titolo: 'Smash online e mosse a tema',
+    testo: [
+      'Stone Temple Smash ora si gioca anche online, uno contro uno su due dispositivi: uno crea la partita e passa il codice all\'altro.',
+      'Ogni mossa speciale mostra quello che dice il suo nome: con Piedi Lanosi la lana cresce sui piedi, con Gomiti di Ferro il ferro copre i gomiti, Volto Marmoreo diventa marmo. Vale per tutte le mosse e le tecniche di coppia, nelle sfide con le carte e in Smash.',
+      'L\'attacco normale delle sfide usa solo figure del Taijiquan stile Chen, a mani nude e con le armi, e ne cambia una ogni volta.',
+    ],
+  },
+  {
+    data: '2026-12-31',
     titolo: 'Grafica nuova e Stone Temple Smash',
     testo: [
       'Le sfide con le carte hanno una grafica tutta nuova: personaggi scolpiti uno per uno sulle carte, mosse di Kung Fu vere con il loro nome cinese, ingressi in campo con il saluto, tecniche di coppia, fusioni e armi in mano. Vale ovunque: contro il computer, in due, online e nella Modalità Storia.',
