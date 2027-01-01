@@ -5,7 +5,7 @@ import { UnrealBloomPass } from '../../vendor/three180.js';
 import { OutputPass } from '../../vendor/three180.js';
 import { GTAOPass } from '../../vendor/three180.js';
 import { createGradePass } from './fx.js';
-import { LEGGERO, TIERS, createGovernor } from './quality.js';
+import { LEGGERO, PARTENZA, TIERS, createGovernor } from './quality.js';
 
 // Catena: scena (HDR, MSAA, depth) -> occlusione -> luce volumetrica -> bloom ->
 // grading -> output. Un solo rendering della scena: AO e volumetrica leggono la
@@ -176,10 +176,10 @@ class VolumetricPass extends Pass {
 
 const MEMO = 'stt_grafica';
 /** Il livello che andava bene poco fa: si riparte da li', non dai primi secondi a scatti. */
-const ricorda = () => { try { return Math.min(TIERS.length - 1, Math.max(0, parseInt(sessionStorage.getItem(MEMO), 10) || 0)); } catch { return 0; } };
+const ricorda = () => { let m; try { m = sessionStorage.getItem(MEMO)?.split(',').map(Number); } catch { /* memoria vietata: si parte da capo */ } return m?.length === 2 && m.every((n) => n >= 0 && n < TIERS.length) ? m : [PARTENZA, 0]; };
 
 export function createPipeline({ renderer, scene, camera, sun, size }) {
-  const partenza = LEGGERO ? ricorda() : 0;
+  const [partenza, tetto] = LEGGERO ? ricorda() : [0, 0];
   const [w, h] = size, state = { reflections: true, tier: null };
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }));
   const scenePass = new ScenePass(scene, camera, w, h);
@@ -191,8 +191,8 @@ export function createPipeline({ renderer, scene, camera, sun, size }) {
   const volume = new VolumetricPass(camera, sun, scenePass.target.depthTexture);
   const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.4, 0.55, 1.0);
   const misuraBloom = bloom.setSize.bind(bloom); bloom.setSize = (x, y) => misuraBloom(x * (state.tier?.bloom || 1), y * (state.tier?.bloom || 1));
-  const grade = createGradePass();
-  for (const pass of [scenePass, gtao, volume, bloom, grade, new OutputPass()]) composer.addPass(pass);
+  const grade = createGradePass(LEGGERO);
+  for (const pass of [scenePass, gtao, volume, bloom, grade, ...(LEGGERO ? [] : [new OutputPass()])]) composer.addPass(pass);
 
   const applyTier = (tier) => {
     state.tier = tier;
@@ -203,7 +203,7 @@ export function createPipeline({ renderer, scene, camera, sun, size }) {
     bloom.enabled = tier.bloom > 0;
     if (scenePass.target.samples !== tier.msaa) { scenePass.target.samples = tier.msaa; scenePass.target.dispose(); }
     const ratio = Math.min(devicePixelRatio, tier.pixelRatio);
-    renderer.setPixelRatio(ratio);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, tier.schermo ?? ratio)); // sul telefono lo schermo e' piu' fitto della scena: ci pensa il passaggio finale
     composer.setPixelRatio(ratio); // ridimensiona anche le tele di volume e bloom
     sun.shadow.autoUpdate = tier.ombre === 1;
     sun.shadow.needsUpdate = true;
@@ -213,7 +213,7 @@ export function createPipeline({ renderer, scene, camera, sun, size }) {
       sun.shadow.map = null;
     }
   };
-  const governor = createGovernor((n) => { applyTier(TIERS[n]); if (LEGGERO) try { sessionStorage.setItem(MEMO, n); } catch { /* memoria vietata: pazienza */ } }, { partenza });
+  const governor = createGovernor((n) => { applyTier(TIERS[n]); if (LEGGERO) try { sessionStorage.setItem(MEMO, [n, governor.tetto]); } catch { /* memoria vietata: pazienza */ } }, { partenza, tetto });
   applyTier(TIERS[partenza]);
 
   renderer.debug.checkShaderErrors = false; // leggere l'esito di ogni shader ferma tutto finche' la scheda non ha finito
@@ -235,7 +235,7 @@ export function createPipeline({ renderer, scene, camera, sun, size }) {
 
   let giri = 0;
   /** Disegna un fotogramma; le ombre, dove il livello lo chiede, si rifanno un giro si' e qualcuno no. */
-  const disegna = (dt) => { if (giri++ % state.tier.ombre === 0) sun.shadow.needsUpdate = true; composer.render(dt); };
+  const disegna = (dt) => { grade.uniforms.uPasso.value.set(1 / scenePass.target.width, 1 / scenePass.target.height); if (giri++ % state.tier.ombre === 0) sun.shadow.needsUpdate = true; composer.render(dt); };
   let ultimo = 0;
   /** Sul telefono non si corre oltre i 60-90 al secondo (scalda e poi rallenta), e chi non ce la fa va a 30 fissi. */
   const tocca = (ora) => { if (LEGGERO && ora - ultimo < (governor.lento ? 29 : 10)) return false; ultimo = ora; return true; };

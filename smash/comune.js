@@ -19,11 +19,14 @@ export function pennellata() {
 export const lettere = (t, da = 0) => { let n = da; return `<span class="sm-voce">${t}</span><span aria-hidden="true">${t.split(' ').map((p) => `<span class="sm-parola">${[...p].map((c) => `<i style="--i:${n++}">${c}</i>`).join('')}</span>`).join(' ')}</span>`; };
 
 /** Con quale arto colpisce ogni mossa: si guarda la posa nel momento del colpo. Serve alle scie. */
-export function misuraArti(l) {
+const ARTI = ['manoL', 'manoR', 'piedeL', 'piedeR'];
+/** Anche gomiti, ginocchia e spalle: il punto esatto che deve toccare l'altro. */
+export const PUNTE = [...ARTI, 'avambraccioL', 'avambraccioR', 'stincoL', 'stincoR', 'omeroL', 'omeroR'];
+export function misuraArti(l, quali = ARTI) {
   const out = {}; l.gruppo.position.set(0, 0, 0); l.gruppo.rotation.y = 0;
   for (const [n, m] of Object.entries(MOSSE)) { if (!m.colpi.length || m.come) continue; out[n] = m.colpi.map((h) => {
     l.applica(guardaMossa(n, (h.da + h.a) / 2), I); l.gruppo.updateMatrixWorld(true); let meglio = null, d = 1e9;
-    for (const o of ['manoL', 'manoR', 'piedeL', 'piedeR']) { l.ossa[o].getWorldPosition(vv); const q = hypot(vv.z - h.x, vv.y - h.y); if (q < d) { d = q; meglio = o; } } return meglio; }); }
+    for (const o of quali) { l.ossa[o].getWorldPosition(vv); const q = hypot(vv.z - h.x, vv.y - h.y); if (q < d) { d = q; meglio = o; } } return meglio; }); }
   return out;
 }
 /** Bolla di energia: guardia di Smash, difese delle carte. */

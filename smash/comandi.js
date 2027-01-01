@@ -18,6 +18,13 @@ export const TASTI_VISTI = {
 };
 const PULSANTI = [['guardia', 'Guardia', '守'], ['speciale', 'Speciale', '氣'], ['forte', 'Forte', '拳'], ['leggero', 'Leggero', '掌'], ['salto', 'Salto', '躍'], ['presa', 'Presa', '擒']];
 
+/** Levetta sotto il pollice: zona morta tonda, poi corsa piena; quasi orizzontale vale orizzontale e quasi verticale vale verticale. */
+export function levetta(dx, dy, R = 56) {
+  const d = Math.hypot(dx, dy), m = Math.min(1, Math.max(0, d / R - 0.16) / 0.84); if (!m) return [0, 0];
+  let x = (dx / d) * m, y = (-dy / d) * m; if (Math.abs(y) < Math.abs(x) * 0.5) { y = 0; x = Math.sign(x) * m; } else if (Math.abs(x) < Math.abs(y) * 0.36) { x = 0; y = Math.sign(y) * m; }
+  return [x, y];
+}
+
 export function creaComandi(radice, { pausa, conferma }) {
   let umani = 1, attivo = false;
   const giu = [new Set(), new Set()], scatti = [new Set(), new Set()], padPrima = [{}, {}], padOra = [null, null];
@@ -39,9 +46,11 @@ export function creaComandi(radice, { pausa, conferma }) {
   const tocco = document.createElement('div'); tocco.className = 'sm-tocco'; tocco.hidden = true;
   tocco.innerHTML = `<div class="sm-leva"><i><b></b></i></div><div class="sm-tasti">${PULSANTI.map(([a, n, s]) => `<button type="button" class="sm-t-${a}" data-a="${a}" aria-label="${n}"><span lang="zh">${s}</span><small>${n}</small></button>`).join('')}</div>`;
   radice.append(tocco);
-  const area = tocco.querySelector('.sm-leva'), base = area.firstElementChild, pomello = base.firstElementChild, leva = { x: 0, y: 0, id: null, ox: 0, oy: 0 };
-  const muovi = (e) => { const R = 46, dx = e.clientX - leva.ox, dy = e.clientY - leva.oy, d = Math.hypot(dx, dy), k = d > R ? R / d : 1; leva.x = (dx * k) / R; leva.y = (-dy * k) / R; pomello.style.transform = `translate(${dx * k}px,${dy * k}px)`; };
-  area.addEventListener('pointerdown', (e) => { if (leva.id !== null) return; e.preventDefault(); leva.id = e.pointerId; area.setPointerCapture(e.pointerId); const r = area.getBoundingClientRect(); leva.ox = e.clientX; leva.oy = e.clientY; base.style.left = e.clientX - r.left + 'px'; base.style.top = e.clientY - r.top + 'px'; base.style.bottom = 'auto'; muovi(e); });
+  const area = tocco.querySelector('.sm-leva'), base = area.firstElementChild, pomello = base.firstElementChild, leva = { x: 0, y: 0, id: null, ox: 0, oy: 0, sx: 0, sy: 0 };
+  const posa = () => { base.style.left = leva.ox - leva.sx + 'px'; base.style.top = leva.oy - leva.sy + 'px'; };
+  /** Oltre il bordo la base segue il pollice: per tornare indietro basta un cenno, non tutta la strada fatta. */
+  const muovi = (e) => { const R = 56; let dx = e.clientX - leva.ox, dy = e.clientY - leva.oy; const d = Math.hypot(dx, dy); if (d > R) { const k = 1 - R / d; leva.ox += dx * k; leva.oy += dy * k; dx *= R / d; dy *= R / d; posa(); } [leva.x, leva.y] = levetta(dx, dy, R); pomello.style.transform = `translate(${dx}px,${dy}px)`; };
+  area.addEventListener('pointerdown', (e) => { if (leva.id !== null) return; e.preventDefault(); leva.id = e.pointerId; area.setPointerCapture(e.pointerId); const r = area.getBoundingClientRect(); leva.ox = e.clientX; leva.oy = e.clientY; leva.sx = r.left; leva.sy = r.top; base.style.bottom = 'auto'; posa(); muovi(e); });
   area.addEventListener('pointermove', (e) => { if (e.pointerId === leva.id) muovi(e); });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) area.addEventListener(t, (e) => { if (e.pointerId !== leva.id) return; leva.id = null; leva.x = leva.y = 0; pomello.style.transform = ''; });
   for (const b of tocco.querySelectorAll('button')) {
@@ -68,7 +77,7 @@ export function creaComandi(radice, { pausa, conferma }) {
     leggi(i) {
       const g = giu[i], p = padPrima[i], ha = (a) => g.has(a) || !!p[a], s = scatti[i], as = padOra[i]?.axes ?? [0, 0], z = (v) => (Math.abs(v) > 0.28 ? v : 0);
       const c = {
-        x: Math.max(-1, Math.min(1, (ha('dx') ? 1 : 0) - (ha('sx') ? 1 : 0) + z(as[0]) + (i ? 0 : z(leva.x)))), y: Math.max(-1, Math.min(1, (ha('su') ? 1 : 0) - (ha('giu') ? 1 : 0) - z(as[1]) + (i ? 0 : z(leva.y)))),
+        x: Math.max(-1, Math.min(1, (ha('dx') ? 1 : 0) - (ha('sx') ? 1 : 0) + z(as[0]) + (i ? 0 : leva.x))), y: Math.max(-1, Math.min(1, (ha('su') ? 1 : 0) - (ha('giu') ? 1 : 0) - z(as[1]) + (i ? 0 : leva.y))),
         salto: s.has('salto'), saltoTenuto: ha('salto'), leggero: s.has('leggero'), forte: s.has('forte'), forteTenuto: ha('forte'), speciale: s.has('speciale'), guardia: ha('guardia'),
       };
       if (s.has('presa')) c.leggero = c.guardia = true; // la presa è guardia + leggero nello stesso istante

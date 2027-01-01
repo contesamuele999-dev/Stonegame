@@ -158,8 +158,8 @@
 /* tocco */
 .sm-tocco { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .sm-leva { position: absolute; left: 0; bottom: 0; width: 44%; height: 78%; pointer-events: auto; touch-action: none; }
-.sm-leva i { position: absolute; left: calc(86px + env(safe-area-inset-left)); bottom: 28px; width: 108px; height: 108px; margin: -54px 0 0 -54px; border-radius: 50%; background: #0d0a0955; border: 2px solid #ffffff4d; }
-.sm-leva b { position: absolute; inset: 27px; border-radius: 50%; background: #eadbc0b3; }
+.sm-leva i { position: absolute; left: calc(86px + env(safe-area-inset-left)); bottom: 28px; width: 128px; height: 128px; margin: -64px 0 0 -64px; border-radius: 50%; background: #0d0a0955; border: 2px solid #ffffff4d; }
+.sm-leva b { position: absolute; inset: 35px; border-radius: 50%; background: #eadbc0b3; }
 .sm-tasti { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); width: 236px; height: 218px; }
 .sm-tasti button { position: absolute; width: 70px; height: 70px; border-radius: 50%; display: grid; place-content: center; padding: 0; pointer-events: auto; touch-action: none; background: #0d0a0980; border: 2px solid #ffffff66; line-height: 1; }
 .sm-tasti span { font-size: 24px; } .sm-tasti small { font-size: 12px; margin-top: 2px; }

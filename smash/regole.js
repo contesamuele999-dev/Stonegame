@@ -9,8 +9,8 @@ export const TICK = 1 / 60;
 
 export const REG = {
   gravita: 38, caduta: 15, cadutaRapida: 23,
-  corsa: 8.2, accTerra: 95, attrito: 42, accAria: 24, ariaMax: 6.4, attritoAria: 5,
-  salto: 13.2, saltoCorto: 8.6, salto2: 12.6, stacco: 4, // stacco = fotogrammi tra il tasto e il salto
+  corsa: 7.5, accTerra: 72, frena: 78, attrito: 42, accAria: 24, ariaMax: 6.2, attritoAria: 12, // frena = lasciando la levetta o invertendo: ci si ferma dove si vuole
+  salto: 13.2, saltoCorto: 8.6, salto2: 12.6, stacco: 4, sale: 9, // stacco = fotogrammi tra il tasto e il salto; sale = entro quanti, lasciando il tasto, il salto si accorcia
   mezzo: 0.36, altezza: 1.75,
   scudo: 60, scudoCala: 0.16, scudoCresce: 0.1, scudoRotto: 200, parata: 5, // parata perfetta: guardia alzata entro 5 fotogrammi dal colpo
   coda: 9, // un comando premuto in anticipo resta valido per 9 fotogrammi
@@ -150,7 +150,7 @@ Object.assign(MOSSE, {
   levaSchiena: leva('Lampo attraverso la schiena', '閃通背', 104, c(66, 67, 0.9, 0.3, 0.5, 11, 62, 52, 74), [[26, 3]], [[0, 0.78, 0], [30, 0.42, 0], [40, 0.24, 0.42], [48, -0.12, 0.72], [57, -0.66, 0.42], [66, -0.95, 0]], { gira: true, onda: true }),
   levaPiccola: leva('Piccola presa e colpo', '小擒打', 112, c(78, 79, 0.7, 1.5, 0.5, 8, 64, 48, 78), [[26, 3], [54, 4]], [[0, 0.78, 0], [26, 0.8, 0], [54, 0.66, 0], [78, 0.68, 0]]),
   levaCriniera: leva('Separare la criniera al cavallo', '野馬分鬃', 116, c(80, 81, 0.9, 0.3, 0.5, 9, 68, 52, 74), [[50, 5]], [[0, 0.78, 0], [30, 0.6, 0], [50, 0.02, 0], [80, 0.02, 0]], { onda: true }),
-  levaSpalla: leva('La schiena si piega e colpisce', '背折靠', 104, c(64, 65, 0.6, 1.2, 0.5, 11, 32, 50, 80), [[32, 4]], [[0, 0.78, 0], [32, 0.56, 0], [54, 0.6, 0], [64, 0.46, 0]]),
+  levaSpalla: leva('La schiena si piega e colpisce', '背折靠', 104, c(64, 65, 0.6, 1.2, 0.5, 11, 32, 50, 80), [[32, 4]], [[0, 0.78, 0], [32, 0.44, 0], [54, 0.42, 0], [64, 0.36, 0]]),
 });
 export const LEVE = Object.keys(MOSSE).filter((k) => MOSSE[k].leva);
 /** Con una direzione si sceglie la leva, senza ne esce una a sorte. */
@@ -231,7 +231,7 @@ function nuovoLottatore(id, i, vite) {
     i, id, nome: s.nome, vite, danno: 0,
     potenza: 0.86 + s.atk * 0.0018 + (s.forza ?? 0), peso: 78 + s.def * 0.32 + (s.peso ?? 0), agile: s.agile,
     x, y: 0, vx: 0, vy: 0, dir: x < 0 ? 1 : -1, terra: true, appoggio: null, attraversa: 0,
-    stato: 'libero', t: 0, mossa: null, presi: null, carica: 0, salti: 1, stacco: 0, fermo: 0, stordito: 0, tipo: '',
+    stato: 'libero', t: 0, mossa: null, presi: null, carica: 0, salti: 1, stacco: 0, sale: 0, fermo: 0, stordito: 0, tipo: '',
     scudo: REG.scudo, inv: 0, schivateAria: 1, bordo: 0, appigli: 0, rapida: false,
     ...sano(), potenziato: false, scordato: false, desto: 0, coda: {}, ultimo: -1, corre: false, combo: 0, comboT: 0, volo: 0, kos: 0,
     serie: -1, anello: 0, altro: -1, tentato: false, contro: 0,
@@ -257,8 +257,11 @@ function inizia(p, f, nome) {
 }
 
 function salta(p, f, forza) {
-  f.vy = forza * Math.sqrt(f.agile) * (f.lento > 0 ? 0.86 : 1); f.terra = false; f.appoggio = null; f.stacco = 0; f.rapida = false;
+  f.sale = 0; f.vy = forza * Math.sqrt(f.agile) * (f.lento > 0 ? 0.86 : 1); f.terra = false; f.appoggio = null; f.stacco = 0; f.rapida = false;
 }
+
+/** Levetta appena inclinata = passo lento, tutta = corsa: la velocità cresce piano all'inizio, così si è precisi. */
+export const andatura = (x) => (Math.abs(x) <= 0.3 ? 0 : Math.sign(x) * (0.2 + 0.8 * ((Math.min(1, Math.abs(x)) - 0.3) / 0.7) ** 1.5));
 
 function usa(f, tasto) { if (f.coda[tasto] > 0) { f.coda[tasto] = 0; return true; } return false; }
 
@@ -322,7 +325,7 @@ function schiva(p, f, com) {
 function controllaLibero(p, f, com) {
   if (f.stacco > 0) { // piega le gambe: ancora in tempo per un attacco verso l'alto
     if (com.y > 0.5 && attacca(p, f, com, ['forte', 'speciale', 'leggero'])) return;
-    if (--f.stacco === 0) { salta(p, f, com.saltoTenuto || com.y > 0.5 ? REG.salto : REG.saltoCorto); f.salti = 1; manda(p, 'salto', { i: f.i }); }
+    if (--f.stacco === 0) { const alto = com.saltoTenuto || com.y > 0.5; salta(p, f, alto ? REG.salto : REG.saltoCorto); f.sale = alto ? REG.sale : 0; f.salti = 1; manda(p, 'salto', { i: f.i }); }
     return;
   }
   if (prendi(p, f, com) || attacca(p, f, com)) return;
@@ -332,15 +335,16 @@ function controllaLibero(p, f, com) {
       vaiA(f, 'guardia'); f.vx *= 0.4; return;
     }
     if (usa(f, 'salto')) { f.stacco = REG.stacco; return; }
-    if (com.y < -0.6 && f.appoggio !== null && f.giuPrima > -0.6) { f.attraversa = 12; f.terra = false; f.appoggio = null; f.vy = -2; return; }
+    if (com.y < -0.6 && -com.y > Math.abs(com.x) && f.appoggio !== null && f.giuPrima > -0.6) { f.attraversa = 12; f.terra = false; f.appoggio = null; f.vy = -2; return; }
     if (Math.abs(com.x) > 0.3) {
       f.dir = Math.sign(com.x);
-      f.vx = verso(f.vx, com.x * REG.corsa * f.agile * (f.lento > 0 ? 0.55 : 1), REG.accTerra * TICK);
+      f.vx = verso(f.vx, andatura(com.x) * REG.corsa * f.agile * (f.lento > 0 ? 0.55 : 1), (f.vx * com.x < 0 ? REG.accTerra + REG.frena : REG.accTerra) * TICK);
       f.corre = Math.abs(f.vx) > REG.corsa * f.agile * 0.75;
-    } else { f.vx = verso(f.vx, 0, REG.attrito * TICK); f.corre = false; }
+    } else { f.vx = verso(f.vx, 0, REG.frena * TICK); f.corre = false; }
   } else {
     if (com.guardiaOra && !com.leggero && schiva(p, f, com)) return;
     if (f.salti > 0 && usa(f, 'salto')) { f.salti--; salta(p, f, REG.salto2); if (Math.abs(com.x) > 0.3) f.vx = com.x * REG.ariaMax * 0.8; manda(p, 'salto', { i: f.i, doppio: true }); return; }
+    if (f.sale > 0) { f.sale--; if (!com.saltoTenuto && com.y <= 0.5) { f.sale = 0; f.vy = Math.min(f.vy, 5.5); } } // lasciato presto: salto basso
     guidaInAria(f, com);
   }
 }
@@ -348,7 +352,7 @@ function controllaLibero(p, f, com) {
 function guidaInAria(f, com, k = 1) {
   if (Math.abs(com.x) > 0.25) f.vx = Math.abs(f.vx) > REG.ariaMax && Math.sign(com.x) === Math.sign(f.vx) ? verso(f.vx, com.x * REG.ariaMax, REG.attritoAria * TICK) : verso(f.vx, com.x * REG.ariaMax * f.agile, REG.accAria * k * TICK);
   else f.vx = verso(f.vx, 0, REG.attritoAria * TICK);
-  if (com.y < -0.6 && f.vy < 1 && !f.rapida && f.giuPrima > -0.6) f.rapida = true;
+  if (com.y < -0.6 && -com.y > Math.abs(com.x) && f.vy < 1 && !f.rapida && f.giuPrima > -0.6) f.rapida = true;
 }
 
 function controllaMossa(p, f, com) {
@@ -744,7 +748,7 @@ export function passo(p, comandi) {
 
   const Z = PALCO.fuori;
   for (const f of L) {
-    if (inAttesa(f) || f.fermo > 0) continue;
+    if (inAttesa(f) || f.fermo > 0 || p.finita) continue; // a partita decisa nessuno cade più
     if (Math.abs(f.x) < Z.x && f.y > Z.sotto && (f.y < Z.sopra || f.stato !== 'colpito')) continue;
     f.vite--;
     const autore = f.ultimo;

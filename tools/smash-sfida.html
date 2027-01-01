@@ -4,6 +4,7 @@
 <script src="../audio.js"></script><script src="../arena3d.js"></script>
 <script type="module">
 // Pagina di lavoro: una scena delle sfide ferma a un certo istante. ?chi=elia&su=chen,katya&mossa=Attacco&t=0.8&terreno=lancenigo&arma=jian&out=dmg:40|ko:1 oppure ?ingresso=elia,chen&t=2
+if (new URLSearchParams(location.search).has('telefono')) { const vera = matchMedia.bind(window); window.matchMedia = (q) => (q.includes('pointer: coarse') ? { matches: true, addEventListener() {} } : vera(q)); Object.defineProperty(window, 'devicePixelRatio', { value: 3 }); }
 const Q = new URLSearchParams(location.search), q = (k, d) => Q.get(k) ?? d, { creaSfida } = await import('/smash/sfida.js');
 const S = await creaSfida(Arena3D), carta = (card, owner) => ({ uid: card + owner, card, name: card, rank: 'M', ev: 0, owner, title: 'Maestro', weapon: q('arma') && owner === 0 ? q('arma') : null });
 const out = Object.fromEntries(q('out', 'dmg:40').split('|').map((p) => { const [k, v] = p.split(':'); return [k, isNaN(v) ? v : +v]; })), nemico = +q('nemico', 0);

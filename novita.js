@@ -6,6 +6,16 @@
 window.NOVITA = [
   {
     data: '2027-01-01',
+    titolo: 'Musiche nuove, comandi più precisi, colpi che toccano',
+    testo: [
+      'Musiche di combattimento rifatte, più veloci e allegre, con una canzone diversa per ogni arena di Smash. Nuovi anche gli effetti sonori: pugni, parate, prese, leve, lame e il pubblico che esulta. Tra i menu e i combattimenti ora cala un sipario, con il suo suono.',
+      'In Smash i lottatori si muovono con più precisione: leva del telefono più grande e meno nervosa, arresto immediato, salto corto o lungo a seconda di quanto tieni premuto.',
+      'La telecamera di Smash non perde più di vista i lottatori, neanche quando uno cade fuori o a fine partita.',
+      'Nelle leve e nelle mosse speciali le mani e i piedi toccano davvero l\'avversario. Sul telefono l\'immagine è più nitida, con i bordi lisci. E la fusione parte subito, senza schermata di attesa.',
+    ],
+  },
+  {
+    data: '2027-01-01',
     titolo: 'Le leve Chen anche nelle sfide con le carte',
     testo: [
       'Una volta per turno, quando una tua carta senza armi usa Attacco, un cerchio si chiude sul bersaglio: tocca quando combacia e parte una leva dello stile Chen, con la ripresa che cambia e il 25% di danni in più. Se sbagli il momento resta l\'attacco normale.',

@@ -5,12 +5,33 @@ import { shared } from './arena-shaders.js';
 // Grading cinematografico in spazio lineare (prima di OutputPass): contrasto e
 // toni divisi per arena, foschia di calore, grana leggera e, sull'impatto,
 // aberrazione cromatica + zoom blur centrati sul colpo.
-export function createGradePass() {
+// Telefono: un passaggio solo fa bordi lisci, nitidezza, colore e uscita a schermo. Lavora ai pixel dello schermo leggendo la scena,
+// che e' disegnata piu' piccola: costa meno dei due passaggi che sostituisce e toglie scalette e velo di sfocato.
+const NITIDO = /* glsl */ `uniform vec2 uPasso;
+  const vec3 LUMA=vec3(.2126,.7152,.0722);
+  vec3 P(vec2 u){vec3 c=texture2D(tDiffuse,u).rgb;return c/(1.+dot(c,LUMA));} // compressa: una luce forte non seghetta il suo bordo
+  vec3 nitido(vec2 uv){
+    vec3 m=P(uv),a=P(uv+uPasso*vec2(-.5)),b=P(uv+uPasso*vec2(.5,-.5)),c=P(uv+uPasso*vec2(-.5,.5)),d=P(uv+uPasso*vec2(.5));
+    vec4 l=sqrt(max(vec4(dot(a,LUMA),dot(b,LUMA),dot(c,LUMA),dot(d,LUMA)),0.));float lm=sqrt(max(dot(m,LUMA),0.));
+    float lo=min(lm,min(min(l.x,l.y),min(l.z,l.w))),hi=max(lm,max(max(l.x,l.y),max(l.z,l.w)));
+    vec3 r=m+(m-(a+b+c+d)*.25)*NITIDEZZA;
+    if(hi-lo>max(.04,hi*.13)){ // bordo: si media lungo la sua direzione
+      vec2 v=vec2(l.z+l.w-l.x-l.y,l.x+l.z-l.y-l.w);
+      v=clamp(v/(min(abs(v.x),abs(v.y))+max((l.x+l.y+l.z+l.w)*.03,.008)),-6.,6.)*uPasso;
+      vec3 A=.5*(P(uv-v/6.)+P(uv+v/6.)),B=A*.5+.25*(P(uv-v*.5)+P(uv+v*.5));float lb=sqrt(max(dot(B,LUMA),0.));
+      r=lb<lo||lb>hi?A:B;
+    }
+    r=max(r,0.);return r/max(1.-dot(r,LUMA),.02);}
+  `;
+
+/** `telefono`: la versione in un passaggio solo, che sostituisce anche OutputPass. */
+export function createGradePass(telefono = false) {
   return new ShaderPass({
     uniforms: {
       tDiffuse: { value: null },
       uImpact: { value: 0 },
       uCenter: { value: new THREE.Vector2(0.5, 0.5) },
+      uPasso: { value: new THREE.Vector2(1, 1) }, // un pixel della scena (solo telefono)
       uTime: { value: 0 },
       uShadowTint: { value: new THREE.Color(1, 1, 1) },
       uLightTint: { value: new THREE.Color(1, 1, 1) },
@@ -19,6 +40,7 @@ export function createGradePass() {
     vertexShader: `varying vec2 vUv;
       void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
     fragmentShader: `uniform sampler2D tDiffuse;uniform float uImpact;uniform vec2 uCenter;uniform float uTime;uniform vec3 uShadowTint,uLightTint;uniform vec4 uTone;varying vec2 vUv;
+      ${telefono ? NITIDO.replace('NITIDEZZA', '.9') : ''}
       float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
       float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
       void main(){
@@ -28,8 +50,8 @@ export function createGradePass() {
           vec2 p=vec2(uv.x*26.,uv.y*15.-uTime*1.5);uv+=(vec2(vn(p),vn(p+9.))-.5)*m;
         }
         vec2 d=uv-uCenter;
-        vec2 ca=d*length(d)*(.002+uImpact*.014);
-        vec3 c=vec3(texture2D(tDiffuse,uv-ca).r,texture2D(tDiffuse,uv).g,texture2D(tDiffuse,uv+ca).b);
+        ${telefono ? 'vec3 c=nitido(uv);' : `vec2 ca=d*length(d)*(.002+uImpact*.014);
+        vec3 c=vec3(texture2D(tDiffuse,uv-ca).r,texture2D(tDiffuse,uv).g,texture2D(tDiffuse,uv+ca).b);`}
         if(uImpact>.02){
           vec3 acc=c;
           for(int i=1;i<6;i++) acc+=texture2D(tDiffuse,uv-d*float(i)*.008*uImpact).rgb;
@@ -43,6 +65,7 @@ export function createGradePass() {
         vec2 v=(vUv-.5)*vec2(1.,.82);
         c*=1.-uTone.z*smoothstep(.28,.78,length(v));
         gl_FragColor=vec4(max(c,0.),1.);
+        ${telefono ? '#include <tonemapping_fragment>\n#include <colorspace_fragment>' : ''}
       }`,
   });
 }

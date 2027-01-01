@@ -1,6 +1,7 @@
 // Controlla le regole del picchiaduro (smash/regole.js) senza grafica. Uso: node tools/test-smash.mjs
 import assert from 'node:assert/strict';
 import { COMANDI, EFFETTI, LEVE, MOSSE, PALCO, PRESA, REG, SCHEDE, SERIE, comandiIA, creaPartita, faiLeva, forzaVolo, passo } from '../smash/regole.js';
+import { levetta } from '../smash/comandi.js';
 import { codifica, creaDuello, decodifica } from '../smash/rete.js';
 
 const prove = [];
@@ -132,6 +133,18 @@ prova('i malanni finiscono da soli e spariscono quando si rientra', () => {
   const { f, gira } = campo('samuele', 'chen', 10); for (const e of EFFETTI) f[e] = 30;
   gira(40); for (const e of EFFETTI) assert.equal(f[e], 0, e);
   for (const e of EFFETTI) f[e] = 900; Object.assign(f, { x: -25, terra: false }); gira(REG.rientro + 3); for (const e of EFFETTI) assert.equal(f[e], 0, e);
+});
+prova('ci si ferma dove si vuole, e levetta a metà vuol dire passo lento', () => {
+  const k = campo('elia', 'chen', 14); k.gira(30, { x: 1 }); const v = k.f.vx, x = k.f.x; k.gira(30); assert.ok(v > 6.5 && k.f.x - x < 0.5, `scivola ${k.f.x - x}`);
+  const m = campo('elia', 'chen', 14); m.gira(30, { x: 0.5 }); assert.ok(m.f.vx > 1 && m.f.vx < v * 0.55, `a metà ${m.f.vx}`);
+  const t = campo('elia', 'chen', 14), x0 = t.f.x; t.gira(4, { x: 1 }); t.gira(20); assert.ok(t.f.x - x0 < 0.5, `un tocco ${t.f.x - x0}`);
+});
+prova('più si tiene il salto più si va in alto', () => {
+  const alto = (n) => { const { f, gira } = campo('elia', 'chen', 14); let y = 0; for (let i = 0; i < 60; i++) { gira(1, { salto: i === 0, saltoTenuto: i < n }); y = Math.max(y, f.y); } return y; };
+  const [a, b, c] = [2, 8, 20].map(alto); assert.ok(a < b && b < c * 0.8 && c > 2, `${a} ${b} ${c}`);
+});
+prova('la levetta del telefono: ferma al centro, dritta quando è quasi dritta', () => {
+  assert.deepEqual(levetta(5, 3), [0, 0]); assert.deepEqual(levetta(56, 20), [1, 0]); assert.equal(levetta(10, -56)[0], 0); const [x, y] = levetta(40, 40); assert.ok(x > 0.6 && y < -0.6); assert.ok(levetta(28, 0)[0] < 0.5);
 });
 prova('salto, doppio salto e appoggi', () => {
   const { f, gira } = campo(); f.x = -5.6;

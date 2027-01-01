@@ -214,7 +214,14 @@
   const chipsHtml = list => list.map(([c, t]) => `<span class="chip ${c}">${esc(t)}</span>`).join('');
 
   // ------------------------------------------------------------ router
-  function go(screen) { A.screen = screen; closeLayer(); render(); window.scrollTo(0, 0); if (screen === 'account') accountLoad(); if (screen === 'chat') chatOpened(); music(); }
+  /** Copre lo schermo con una pennellata e poi lo scopre. `subito`: parte già coperto. Si risolve quando sotto si può cambiare scena. */
+  function sipario(dove, subito) {
+    const e = document.createElement('div'); e.className = 'sipario' + (subito ? ' subito' : ''); e.setAttribute('aria-hidden', 'true'); (dove || document.body).appendChild(e);
+    setTimeout(() => e.remove(), subito ? 620 : 920);
+    return new Promise(ok => setTimeout(ok, subito || reduced ? 0 : 320));
+  }
+  window.sipario = sipario;
+  function go(screen) { if (screen !== A.screen && screen !== 'battle') sfx('foglio'); A.screen = screen; closeLayer(); render(); window.scrollTo(0, 0); if (screen === 'account') accountLoad(); if (screen === 'chat') chatOpened(); music(); }
   // musica: una per ogni tipo di sfida, la canzone della lobby in tutti i menu, senza interruzioni (nella storia sceglie storia.js)
   const TRACK = { cpu: 'allenatore', pvp: 'rivale', online: 'rivale', tutorial: 'selvatico', replay: 'allenatore' };
   function music(name) {
@@ -1857,6 +1864,7 @@
     A.ended = null;
     A.sel = null; A.logOpen = false; A.busy = false; A.banner = '';
     A.view = opts.view !== undefined ? opts.view : 0;
+    if (A.mode !== 'storia') { sipario(null, true); sfx('botto'); }
     go('battle');
     saveGame();
   }
@@ -1918,7 +1926,7 @@
       const pl = g.players[p];
       return `<div class="vs-team ${side}"><b>${esc(pl.name)}</b>${pl.field.concat(pl.reserve).map(f => `<div class="vs-who"><i style="${face(f.card)}"></i><span>${esc(f.name.split(' ')[0])}${f.weapon ? ' ⚔️' : ''}</span></div>`).join('')}</div>`;
     };
-    sfx('event');
+    if (A.mode === 'storia') sfx('event');
     openLayer(`<div class="overlay vs-screen" role="dialog" aria-label="Inizia la sfida">
       <div class="vs-grid">${team(1 - opp, 'left')}<div class="vs-mid">VS</div>${team(opp, 'right')}</div>
       ${g.terrain ? terrainCard(g.terrain) : ''}
@@ -2420,6 +2428,7 @@
         if (!unlocked().includes(v)) { cardSheet(v); break; }
         const t = A.teams[A.builder];
         const i = t.indexOf(v);
+        sfx(i >= 0 ? 'indietro' : 'scegli');
         if (i >= 0) t.splice(i, 1);
         else if (t.length < S.TEAM_SIZE && costOf(t) + S.CARD[v].cost + evoOf(v) <= S.BUDGET) t.push(v);
         render(); break;
@@ -2454,7 +2463,7 @@
         break;
       case 'card': e.stopPropagation(); cardSheet(v); break;
       case 'close': closeLayer(); if (A.screen === 'battle' && A.mode === 'tutorial') render(); break;
-      case 'begin': closeLayer(); entrances().then(() => { if (A.game !== g) return; if (A.mode === 'replay') runReplay(); else if (g.players[g.turn].cpu) runCPU(); else if (A.mode === 'online') processRemote(); }); break;
+      case 'begin': sfx('combatti'); closeLayer(); entrances().then(() => { if (A.game !== g) return; if (A.mode === 'replay') runReplay(); else if (g.players[g.turn].cpu) runCPU(); else if (A.mode === 'online') processRemote(); }); break;
       case 'share-replay': shareReplay(); break;
       case 'watch-replay': startReplay({ r: S.RULES, setup: A.setup, log: A.log.slice() }); break;
       case 'replay-again': closeLayer(); startReplay(A.replay.data); break;
@@ -2634,8 +2643,10 @@
   // ------------------------------------------------------------ STONE TEMPLE SMASH (smash/): si scarica solo quando si apre
   let smash = null;
   async function openSmash() {
-    A.screen = 'smash'; render();
     if (window.Sound) Sound.unlock();
+    sfx('sipario'); await sipario();
+    A.screen = 'smash'; render();
+    if (window.Sound) Sound.setTrack('scelta');
     if (window.Arena3D && Arena3D.libera) Arena3D.libera(); // una scena 3D alla volta: i telefoni non ne reggono due
     const home = () => { smash = null; go('home'); };
     try {

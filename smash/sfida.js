@@ -8,9 +8,9 @@ import { I, POSE, creaAnimatore } from './pose.js';
 import { creaArena } from './arena.js';
 import { ENTRATE, creaEntrate, creaSegni } from './entrate.js';
 import { FIGURE_ARMI, creaArma, liberaArma } from './armi.js';
-import { creaFilo, inquadra as riprendi, intreccia } from './leve.js';
+import { creaFilo, creaTocco, inquadra as riprendi, intreccia, puntaDi } from './leve.js';
 import { creaTemi } from './temi.js';
-import { lettere, misuraArti, pennellata, scudo } from './comune.js';
+import { PUNTE, lettere, misuraArti, pennellata, scudo } from './comune.js';
 import { LEGGERO } from './motore/quality.js';
 import { createPipeline } from './motore/render-pipeline.js';
 import { shared } from './motore/arena-shaders.js';
@@ -83,7 +83,7 @@ export async function creaSfida({ MOVES, LOOK }) {
       try {
         const [id, altro] = chiave.split('#')[0].split('+'), C = altro ? LOOK[altro] : volto(id) === 'ombra' && LOOK[id]; // la carta senza volto porta i suoi colori, chi nasce da una fusione la giacca dell'altro
         const l = await caricaLottatore(volto(id), C ? { giacca: C[0], cintura: C[1] } : null);
-        l.arto = misuraArti(l); l.uso = ++uso; l.gruppo.visible = l.preso = false; scena.add(l.gruppo); if (arena) await pipeline.compila(l.gruppo, false); daScaldare = true; // invisibile: può arrivare a scena aperta
+        l.arto = misuraArti(l); l.punta = misuraArti(l, PUNTE); l.uso = ++uso; l.gruppo.visible = l.preso = false; scena.add(l.gruppo); if (arena) await pipeline.compila(l.gruppo, false); daScaldare = true; // invisibile: può arrivare a scena aperta
         modelli.set(chiave, l); return l;
       } finally { inArrivo.delete(chiave); }
     })());
@@ -171,8 +171,16 @@ export async function creaSfida({ MOVES, LOOK }) {
       a.lampo = damp(a.lampo, 0, 11, dt); l.stato.uAcceso.value = max(a.lampo, a.acceso, a.d.fusion ? 0.1 : 0); l.stato.uLampo.value.set(a.lampo > a.acceso ? 0xffffff : a.d.fusion && !a.acceso ? ORO : a.luce);
     });
     if (presa) { const { a, b, nome } = presa, t = a.f.t, h = MOSSE[nome].leva.crac.at(-1)[0] + 14; intreccia(a, b, nome, t, a.f.dir < 0); filo.aggiorna(b.l, a.f.dir > 0 ? 'L' : 'R', lim(t / 8, 0, 1) * lim((h - t) / 10, 0, 1), tempo); } else filo.aggiorna(null);
+    attori.forEach((a) => tocca(a, dt));
     for (let i = attori.length; i < POSTI; i++) { tappeti[i].visible = fx.scudi[i].visible = false; fx.aure[i].update(vv.set(0, -50, 0), 0, 0, 0, 0, tempo, dt); }
     if (scia) { scia[0].l.gruppo.updateMatrixWorld(true); fx.scia.update([scia[1], scia[2]], scia[3], dt); } else fx.scia.update(null, 0, dt);
+  }
+
+  /** La punta che colpisce arriva sul corpo dell'altro e ci resta per tutto il fermo immagine, come in Smash. */
+  function tocca(a, dt) {
+    const f = a.f, b = a.su, m = b && (f.stato === 'mossa' || f.stato === 'leva') ? MOSSE[f.mossa] : null; let n = -1; if (m) for (let k = m.colpi.length - 1; k >= 0 && n < 0; k--) if (f.t >= m.colpi[k].da - 5) n = k;
+    const h = m?.colpi[n], ok = h && !h.terra && a.visibile && a.posa && b.visibile && b.posa, voglio = !ok ? 0 : f.t < h.da ? max(0, 1 - (h.da - f.t) / 5) : f.t <= h.a + 2 && (fermo > 0 || f.t < h.da + 1) ? 1 : 0;
+    a.tocco ??= creaTocco(); a.tocco.aggiorna(a, voglio ? b : null, voglio ? puntaDi(a.l, radice(f.mossa), n, f.dir) : null, voglio, dt || 1 / 60, a.y > 0.05);
   }
 
   function fotogramma(dt) {
@@ -181,7 +189,7 @@ export async function creaSfida({ MOVES, LOOK }) {
     passaTempo(dg); anima(dg); temi.aggiorna(dg); const df = fermo > 0 ? ds * 0.35 : dg;
     scossa = damp(scossa, 0, 6, ds); zoom = damp(zoom, 0, lento > 0 ? 0.4 : 4, ds); bagliore = damp(bagliore, 0, 7, ds); colpoVisivo = damp(colpoVisivo, 0, 8, ds);
     regia(ds); arena?.aggiorna(df, tempo); fx.schegge.update(df); fx.polvere.update(df); fx.lampi.update(df); fx.onde.update(df); segni.aggiorna(df); entrate.aggiorna(dg, tEntrata, tempo); scriviNumeri(ds);
-    const g = pipeline.grade.uniforms; g.uTime.value = tempo; g.uImpact.value = colpoVisivo; pipeline.volume.uniforms.uTime.value = tempo; pipeline.bloom.strength = (arena?.bloom ?? 0.3) + bagliore; shared.uPunti.value = renderer.domElement.height / 1080;
+    const g = pipeline.grade.uniforms; g.uTime.value = tempo; g.uImpact.value = colpoVisivo; pipeline.volume.uniforms.uTime.value = tempo; pipeline.bloom.strength = (arena?.bloom ?? 0.3) + bagliore; shared.uPunti.value = pipeline.scenePass.target.height / 1080;
     if (colpoVisivo > 0.02) { vv.copy(fuoco).project(cam); g.uCenter.value.set(lim(vv.x * 0.5 + 0.5, 0, 1), lim(vv.y * 0.5 + 0.5, 0, 1)); }
     if (arena) pipeline.disegna(dt);
   }
@@ -198,9 +206,10 @@ export async function creaSfida({ MOVES, LOOK }) {
   /** Balzo all'indietro verso il proprio posto. */
   async function balza(a, x, z, alto = 0.55, d = 0.42) { const x0 = a.x, z0 = a.z, y0 = a.y; libero(a); a.f.terra = false; suona('jump', 0.4); await dura(d, (k, r) => { a.x = x0 + (x - x0) * k; a.z = z0 + (z - z0) * k; a.y = y0 * (1 - r) + sin(r * PI) * alto; a.f.vy = cos(r * PI) * 6; }, piena); a.y = 0; libero(a); a.f.stato = 'atterraggio'; a.f.t = 5; polvere(a, 7, { speed: 1.8, size: 0.55 }); }
   /** Esegue una mossa di Kung Fu: chiama colpo(n, ultimo) quando il colpo è vivo; `prima` muove il corpo fino al primo colpo. */
-  async function esegui(a, nome, { ritmo = 1, colpo, prima, coda = 1, tinta } = {}) {
+  async function esegui(a, nome, { ritmo = 1, colpo, prima, coda = 1, tinta, su = null } = {}) {
+    a.su = a.arma ? null : su;
     const r = radice(nome), m = MOSSE[nome], visti = new Set(), q = m.colpi.filter((h) => !visti.has(h.g) && visti.add(h.g)), f = a.f, corri = (da, al, fa) => dura((al - da) / 60 / ritmo, (k) => { f.t = da + (al - da) * k; fa?.(k); }, piena);
-    f.stato = 'mossa'; f.mossa = r; f.t = 0; a.presi++; suona('whoosh', 0.5); let t = 0;
+    f.stato = 'mossa'; f.mossa = r; f.t = 0; a.presi++; suona(a.arma ? 'lama' : 'whoosh', 0.6); let t = 0;
     for (const [n, h] of q.entries()) {
       const osso = a.l.arto[r]?.[m.colpi.indexOf(h)], s = !osso ? null : a.f.dir > 0 ? osso : osso.slice(0, -1) + (osso.endsWith('L') ? 'R' : 'L'), via = max(t, h.da - 5);
       await corri(t, via, n ? null : (k) => prima?.(k * via / h.da)); if (s) scia = a.arma && s.startsWith('mano') ? [a, a.l.ossa[s], a.arma[0].punta, tinta ?? a.tinta] : [a, a.l.ossa[(s.startsWith('mano') ? 'avambraccio' : 'stinco') + s.slice(-1)], a.l.ossa[s], tinta ?? a.tinta];
@@ -210,7 +219,7 @@ export async function creaSfida({ MOVES, LOOK }) {
   }
   /** Scintille, onda e fermo immagine dove arriva un colpo. */
   function botta(p, tinta, k, verso) {
-    fuoco.copy(p); fx.lampi.burst(p, tinta, 0.8 + k * 1.1); fx.schegge.burst(p, k > 1 ? ORO : tinta, floor(6 + k * 13), 0.6 + k * 0.4); trema(0.18 + k * 0.32); bagliore = max(bagliore, k * 0.2); fermo = max(fermo, 0.03 + k * 0.05); zoom = max(zoom, min(1, k * 0.7));
+    fuoco.copy(p); fx.lampi.burst(p, tinta, 0.6 + k * 0.7); fx.schegge.burst(p, k > 1 ? ORO : tinta, floor(6 + k * 13), 0.6 + k * 0.4); trema(0.18 + k * 0.32); bagliore = max(bagliore, k * 0.2); fermo = max(fermo, 0.03 + k * 0.05); zoom = max(zoom, min(1, k * 0.7));
     if (k > 0.8) { colpoVisivo = max(colpoVisivo, min(1, k * 0.5)); arena.impatto(p.x, p.y, tinta, min(1.5, k * 0.9)); fx.onde.burst(p, tinta, { from: 0.15, to: 1.1 * k, height: 1.5 * k, duration: 0.38, dir: verso ?? { x: 0, y: 0, z: 1 } }); }
     suona(k > 0.9 ? 'bighit' : 'hit', min(1, 0.5 + k * 0.4)); vibra(k > 0.9 ? 30 : 12);
   }
@@ -224,7 +233,7 @@ export async function creaSfida({ MOVES, LOOK }) {
       const x0 = a.x, z0 = a.z, spinta = out.ko ? 1.9 : a.giu ? 1.2 : 0.25 + k * 0.3, x1 = lim(x0 + vx * spinta, cam.aspect < 0.8 ? -1 : -2.3, cam.aspect < 0.8 ? 1 : 2.3), z1 = lim(z0 + vz * spinta, -2.6, 2.3);
       if (out.ko || a.giu) { // dopo una leva si finisce a terra comunque
         if (out.ko) suona('ko'); f.stato = 'colpito'; f.tipo = 'volo'; f.volo = 12; f.t = 0; f.stordito = 999; f.terra = false;
-        await dura(0.62, (q, r) => { a.x = x0 + (x1 - x0) * r; a.z = z0 + (z1 - z0) * r; a.y = sin(r * PI) * (out.ko ? 1.15 : 0.75); }); a.y = 0; f.terra = true; f.stato = 'steso'; f.tipo = ''; polvere(a, 26, { speed: 4.2, size: 1.1 }); suona('bump'); trema(0.35); if (out.ko) { numero(a, 'K.O.', 'ko'); a.aura = 0; a.base = 0; } await dura(0.35); return;
+        await dura(0.62, (q, r) => { a.x = x0 + (x1 - x0) * r; a.z = z0 + (z1 - z0) * r; a.y = sin(r * PI) * (out.ko ? 1.15 : 0.75); }); a.y = 0; f.terra = true; f.stato = 'steso'; f.tipo = ''; polvere(a, 26, { speed: 4.2, size: 1.1 }); suona('tonfo'); trema(0.35); if (out.ko) { numero(a, 'K.O.', 'ko'); a.aura = 0; a.base = 0; } await dura(0.35); return;
       }
       f.stato = 'colpito'; f.tipo = out.stun || k > 1.1 ? 'alto' : uno(['', 'basso']); f.volo = 0; f.t = 0; f.stordito = 20 + k * 12; a.dopo = out.stun ? 'stordito' : null; polvere(a, 6, { speed: 1.8, size: 0.6 }); fuori.push(dura(0.3, (q) => { a.x = x0 + (x1 - x0) * q; a.z = z0 + (z1 - z0) * q; }, svelta));
     }
@@ -279,7 +288,7 @@ export async function creaSfida({ MOVES, LOOK }) {
     if (document.hidden) return false; // telefono in tasca: in rete la partita non deve aspettare
     viva = true; salto = false; vel = spec.speed || 1; radiceDom.hidden = false; document.body.classList.add('arena-open'); $('.sf-tempo').innerHTML = spec.controls || ''; lampoDom.style.opacity = 0; grido.className = 'sm-grido'; carta.className = 'sm-carta'; colonne.forEach((c) => c.replaceChildren()); adatta();
     const ks = chiavi(lista), saltato = new Promise((ok) => { avvisaSalto = ok; }), barra = $('.sf-carico em'); let n = 0; barra.style.transform = 'scaleX(.05)';
-    const attesa = setTimeout(() => { carico.hidden = false; }, arena ? 120 : 0), avanti = () => { barra.style.transform = `scaleX(${++n / (ks.length + 1)})`; };
+    const attesa = setTimeout(() => { carico.hidden = false; }, arena ? 900 : 0), avanti = () => { barra.style.transform = `scaleX(${++n / (ks.length + 1)})`; };
     const lavoro = (async () => { await luogo(spec.terrain); avanti(); if (spec.move && temi.prepara([spec.move])) daScaldare = true; const pronti = await Promise.all(ks.map((k) => prendi(k).then((l) => { l.preso = true; avanti(); return l; }))); if (daScaldare) { daScaldare = false; await pipeline.compila(); } return pronti; })();
     let L; try { L = await Promise.race([lavoro, saltato.then(() => null)]); } finally { clearTimeout(attesa); carico.hidden = true; }
     if (!L) { lavoro.then((ls) => ls.forEach((l) => { if (!attori.some((a) => a.l === l)) l.preso = false; })).catch(() => {}); return false; }
@@ -293,10 +302,10 @@ export async function creaSfida({ MOVES, LOOK }) {
   // ------------------------------------------------------------- l'azione di una carta
   async function scenaAzione(spec) {
     const M = MOVES[spec.move] ?? MOVES.Attacco, base = spec.move === 'Attacco' || M.anim === 'basic', bersagli = spec.targets.slice(0, 5), S = spec.flags ?? {};
-    if (!await apriScena(spec, [spec.attacker, ...(spec.partner ? [spec.partner] : []), ...bersagli, ...(spec.fusion ? [spec.fusion] : [])])) return;
+    if (!await apriScena(spec, [spec.attacker, ...(spec.partner ? [spec.partner] : []), ...bersagli])) return;
     if (spec.finisher) vel *= 0.8;
     const A = attori[0], B = spec.partner ? attori[1] : null, T = attori.slice(B ? 2 : 1, (B ? 2 : 1) + bersagli.length); T.forEach((a, k) => { a.out = bersagli[k].out; a.amico = bersagli[k].ally; });
-    if (B && spec.fusion) return scenaFusione(A, B, attori.at(-1), spec);
+    if (B && spec.fusion) return scenaFusione(A, B, spec);
     const io = B ? [A, B] : [A], chi = T.length ? T : []; let V = io.filter((a) => a.mio).concat(chi.filter((a) => a.mio)), W = io.filter((a) => !a.mio).concat(chi.filter((a) => !a.mio)); if (!V.length || !W.length) { V = io; W = chi; }
     schiera(V, W); const forma = base && A.d.weapon ? uno(FIGURE_ARMI[A.d.weapon] ?? FIGURE_ARMI.jian) : null, kung = forma?.[2] ?? scegliMossa(A, M, spec, base), tinta = quieta(M.c ?? '#ffb347');
     if (S.confused) return scenaConfusa(A, spec);
@@ -335,7 +344,7 @@ export async function creaSfida({ MOVES, LOOK }) {
   async function scenaVicina(a, T, M, kung, tinta, spec) {
     const b = T[0], S = spec.flags ?? {}, m = MOSSE[kung], primo = m.colpi[0], braccio = a.arma ? (a.arma[0].lunga ? 0.75 : 0.4) : 0, L = hypot(b.x - a.x, b.z - a.z), ux = (b.x - a.x) / L, uz = (b.z - a.z) / L, arrivo = L - (abs(primo.x) + 0.32 + braccio), via = max(0, arrivo - 0.85);
     guarda(a, b.x, b.z); inquadra(larga({ chi: () => [a, ...T], presa: 7 }), false); const x0 = a.casa.x, z0 = a.casa.z; temi.lancia(spec.move, a, b); await va(a, x0 + ux * via, z0 + uz * via, 8.5); let attesa = Promise.resolve(); if (spec.finisher) { lento = 0.5; }
-    await esegui(a, kung, { ritmo: spec.finisher ? 0.9 : 1.1, tinta, coda: 0.45, prima: (k) => { const q = via + (arrivo - via) * morbida(min(1, k * 1.1)); a.x = x0 + ux * q; a.z = z0 + uz * q; }, colpo: (n, ultimo) => {
+    await esegui(a, kung, { ritmo: spec.finisher ? 0.9 : 1.1, tinta, su: b, coda: 0.45, prima: (k) => { const q = via + (arrivo - via) * morbida(min(1, k * 1.1)); a.x = x0 + ux * q; a.z = z0 + uz * q; }, colpo: (n, ultimo) => {
       if (!ultimo) { if (b.out?.dmg) { b.f.stato = 'colpito'; b.f.tipo = 'basso'; b.f.t = 0; b.f.stordito = 14; b.colpi++; b.lampo = 0.6; botta(punto(b, 1.1), tinta, 0.4); } return; }
       if (S.prodigy) { window.Sound?.prodigy?.(); urla('Prodigio!', 'piccolo oro'); for (let k = 0; k < 5; k++) tira('🎵', punto(b, 1.2), V3(b.x + caso(-1.2, 1.2), 2.4 + random(), b.z + 0.3), { d: 0.8, s: 0.35 }); }
       if (M.fx === 'steam') fx.polvere.burst(punto(b, 0.6), 0xdfeee6, 26, { speed: 2, size: 1.6, duration: 1.1 }); if (M.fx === 'fire') { fx.schegge.burst(punto(b), 0xff6a1f, 34, 1.4); arena.impatto(b.x, 1.2, 0xff5a1f, 1.6); } if (M.fx === 'flash') { lampoDom.style.opacity = 0.8; dura(0.35, (k) => { lampoDom.style.opacity = 0.8 * (1 - k); }); } if (M.fx === 'shock') { fx.onde.burst(terra(b), tinta, { from: 0.4, to: 3.6, height: 0.9, duration: 0.55 }); trema(0.6); }
@@ -349,13 +358,13 @@ export async function creaSfida({ MOVES, LOOK }) {
     const nome = pesca(mazzoLeve, LEVE), m = MOSSE[nome], { crac, lui, gira, onda } = m.leva, h = m.colpi[0], L = hypot(b.x - a.x, b.z - a.z), via = max(0, L - 0.9), dir = a.f.dir;
     guarda(a, b.x, b.z); inquadra(larga({ chi: () => [a, b], presa: 7 }), false); await va(a, a.x + (b.x - a.x) / L * via, a.z + (b.z - a.z) / L * via, 8.5);
     attori.forEach((c) => { c.visibile = c === a || c === b; }); a.x = -0.39 * dir; a.z = b.z = 0; b.f.dir = -dir; b.giu = true; for (const [c, s] of [[a, 'leva'], [b, 'levato']]) { c.giro = c.meta = c.f.dir * PI / 2; c.f.stato = s; c.f.mossa = nome; c.f.t = 0; }
-    b.x = a.x + lui[0][1] * dir; presa = { a, b, nome }; riprende({ nome, dir, x: a.x, y: 0, t: 0, n: -1 });
+    b.x = a.x + lui[0][1] * dir; presa = { a, b, nome }; a.su = a.arma ? null : b; riprende({ nome, dir, x: a.x, y: 0, t: 0, n: -1 });
     nomeMossa(a, m.nome, a.d.name, m.cinese, ORO); suona('event'); suona('whoosh'); lampo(0.35); vibra(30); const fatti = new Set();
     await dura(h.da / 60, (k) => {
       const t = k * h.da; let j = 1; while (j < lui.length - 1 && lui[j][0] < t) j++; const [t0, x0, y0] = lui[j - 1], [t1, x1, y1] = lui[j], q = lim((t - t0) / (t1 - t0), 0, 1);
       a.f.t = b.f.t = cine.t = t; b.x = a.x + (x0 + (x1 - x0) * q) * dir; b.y = y0 + (y1 - y0) * q;
       for (const [q] of crac) if (t >= q && !fatti.has(q)) { // l'articolazione cede: lampo bianco, schegge d'oro e il secondo ideogramma
-        fatti.add(q); const p = b.l.ossa[dir < 0 ? 'manoR' : 'manoL'].getWorldPosition(V3(0, 0, 0)); p.z += 0.12; b.lampo = 0.7; fuoco.copy(p); colpoVisivo = 0.7; trema(0.35); lento = 0.16; suona('hit'); suona('crash', 0.5); vibra(25);
+        fatti.add(q); const p = b.l.ossa[dir < 0 ? 'manoR' : 'manoL'].getWorldPosition(V3(0, 0, 0)); p.z += 0.12; b.lampo = 0.7; fuoco.copy(p); colpoVisivo = 0.7; trema(0.35); lento = 0.16; suona('crac'); suona('hit', 0.8); vibra(25);
         fx.lampi.burst(p, 0xffffff, 1.5); fx.schegge.burst(p, ORO, 26, 0.8); fx.onde.burst(p, ORO, { from: 0.05, to: 0.8, height: 0.5, duration: 0.4, dir: { x: dir, y: 0.2, z: 0.3 } }); segni.mostra(m.cinese[1], ORO, a.x + dir * 0.4, 1.5, -1.1, 2, 0.9, 0.8);
       }
     }, piena);
@@ -399,20 +408,24 @@ export async function creaSfida({ MOVES, LOOK }) {
     libero(A); await Promise.all([...T.map((t) => reagisci(t, t.out, A, tinta)), spec.partner.out && reagisci(B, spec.partner.out, null, tinta), spec.self && !spec.self.dmg && reagisci(A, spec.self, null, tinta), temi.ha(spec.move) && dura(1.4)]); A.aura = B.aura = 0;
   }
   /** Fusione: il ballo a specchio, gli indici che si toccano, il lampo, e al loro posto una persona sola. */
-  async function scenaFusione(A, B, C, spec) {
-    C.visibile = false; const due = [A, B], metti = (k) => { A.x = -k; B.x = k; }; metti(1.6); due.forEach((a, k) => { a.z = 0.4; a.f.dir = k ? -1 : 1; a.giro = a.meta = 0; a.colore = a.tinta; });
+  async function scenaFusione(A, B, spec) {
+    // chi nasce dalla fusione arriva mentre i due ballano: nessuna schermata di attesa prima
+    let nato, fatto = false; prendi(chiavi([spec.fusion])[0]).then((l) => { nato = l; }, (e) => console.warn('sfida: fusione', e)).finally(() => { fatto = true; });
+    const due = [A, B], metti = (k) => { A.x = -k; B.x = k; }; metti(1.6); due.forEach((a, k) => { a.z = 0.4; a.f.dir = k ? -1 : 1; a.giro = a.meta = 0; a.colore = a.tinta; });
     inquadra({ chi: () => due, bordo: 1.15, el: 0.04, libero: 0.78 }); nomeMossa(A, 'Fusione', `${A.d.name} + ${B.d.name}`, '合體', ORO); const [fuori, sopra, tocco] = POSE.FUSIONE, passo = async (x, d) => { const x0 = B.x; await dura(d, (k) => metti(x0 + (x - x0) * k)); };
     await dura(0.35); urla('Fu…', 'piccolo oro'); suona('whoosh'); due.forEach((a) => { a.forza = fuori; a.aura = 0.4; }); await dura(0.3); for (const x of [1.4, 1.2, 1]) { suona('tap', 0.6); await passo(x, 0.17); await dura(0.05); }
     urla('…sio…', 'piccolo oro'); suona('whoosh'); due.forEach((a) => { a.forza = sopra; a.aura = 0.7; }); await dura(0.5); urla('…ne!', 'piccolo oro'); suona('whoosh'); due.forEach((a) => { a.forza = tocco; a.aura = 1; }); inquadra({ chi: () => due, bordo: 0.1, giu: 0.9, su: 1.9, minimo: 2.8, presa: 4 }, false); await dura(0.32);
     // si avvicinano finché gli indici si toccano davvero
     const dita = (a, s) => { a.l.gruppo.updateMatrixWorld(true); return a.l.ossa['mano' + s].localToWorld(V3(0, 0.19, 0)); }; let p = dita(A, 'L'), q = dita(B, 'R'); await passo(max(0.35, B.x - (q.x - p.x) / 2), 0.35); p = dita(A, 'L'); q = dita(B, 'R'); const m = p.clone().add(q).multiplyScalar(0.5);
     fuoco.copy(m); suona('event'); vibra([60, 40, 120]); fx.lampi.burst(m, ORO, 2.5); const g = palle[5]; g.visible = true; await dura(0.7, (k) => { g.userData.set({ x: m.x, y: m.y, z: m.z, vx: 0, vz: 1, radius: 0.1 + k * k * 2.2 }, ORO, tempo); trema(k * 0.7); bagliore = max(bagliore, k); lampoDom.style.opacity = k ** 3; if (random() < 0.4) fulmine(m, V3(m.x + caso(-1.4, 1.4), m.y + caso(-0.8, 1), m.z), ORO); }, piena);
-    g.visible = false; due.forEach((a) => { a.visibile = false; }); C.visibile = true; C.x = 0; C.z = 0.4; C.f.dir = 1; C.giro = C.meta = 0.35; impugna(C); C.colore = ORO; C.aura = 1; inquadra({ chi: () => [C], az: 0.1, el: 0.02, bordo: 0.8, libero: 0.7, minimo: 3.6, gira: -0.15 }); carta.style.setProperty('--c', esa(ORO)); carta.innerHTML = `<span class="sm-tratto"></span><b>${lettere(pulito(spec.fusion.name))}</b><small>Fusione!</small>`; carta.className = 'sm-carta su';
+    while (!fatto && !salto) await dura(0.1, () => { lampoDom.style.opacity = 1; }); // rete lenta: il lampo resta acceso finché non arriva
+    if (!nato) { lampoDom.style.opacity = 0; return; } const C = recluta(spec.fusion, nato, A.mio);
+    g.visible = false; due.forEach((a) => { a.visibile = false; }); C.x = 0; C.z = 0.4; C.f.dir = 1; C.giro = C.meta = 0.35; impugna(C); C.colore = ORO; C.aura = 1; inquadra({ chi: () => [C], az: 0.1, el: 0.02, bordo: 0.8, libero: 0.7, minimo: 3.6, gira: -0.15 }); carta.style.setProperty('--c', esa(ORO)); carta.innerHTML = `<span class="sm-tratto"></span><b>${lettere(pulito(spec.fusion.name))}</b><small>Fusione!</small>`; carta.className = 'sm-carta su';
     suona('bighit'); trema(1); segni.mostra('合', ORO, 0, 1.6, -0.7, 2.6, 1.8, 1); for (const [b, h] of [[2, 6], [4.5, 1]]) fx.onde.burst(terra(C), ORO, { from: 0.4, to: b, height: h, duration: 0.9 }); fx.schegge.burst(punto(C), ORO, 60, 1.8); C.f.stato = 'mossa'; C.f.mossa = 'addestramento'; C.presi++; dura(0.5, (k) => { lampoDom.style.opacity = 1 - k; }); await dura(0.9, (k) => { C.f.t = 6 + k * 42; }, piena); libero(C); await dura(0.6);
   }
   /** Colpo finale: il vincitore saluta e la camera gli gira attorno. */
   async function finale(a) {
-    urla('K.O. finale!'); suona('event'); vibra([60, 40, 120]); attori.forEach((b) => { if (b !== a && b.f.stato !== 'steso') b.visibile = false; }); a.y = 0; libero(a); a.meta = a.giro = 0.25; a.f.dir = 1; a.aura = 0.8; a.forza = 'vittoria'; inquadra({ chi: () => [a], az: 0.6, el: 0.05, bordo: 0.7, libero: 0.72, minimo: 3.4, gira: -0.45 }); vel = max(vel, 1); lento = 0;
+    urla('K.O. finale!'); suona('combatti'); vibra([60, 40, 120]); attori.forEach((b) => { if (b !== a && b.f.stato !== 'steso') b.visibile = false; }); a.y = 0; libero(a); a.meta = a.giro = 0.25; a.f.dir = 1; a.aura = 0.8; a.forza = 'vittoria'; inquadra({ chi: () => [a], az: 0.6, el: 0.05, bordo: 0.7, libero: 0.72, minimo: 3.4, gira: -0.45 }); vel = max(vel, 1); lento = 0;
     for (let k = 0; k < 3; k++) dura(k * 0.25).then(() => fx.schegge.burst(V3(a.x + caso(-0.7, 0.7), 2 + random(), a.z), [ORO, a.tinta, 0xffffff][k], 26, 1.4)); await dura(2.2, (k, r) => { a.f.tScena = r * 2.2; }, piena);
   }
 
@@ -430,7 +443,7 @@ export async function creaSfida({ MOVES, LOOK }) {
         a.aura = max(0, a.aura - 0.006);
       }, piena); a.forza = null; a.senzaTappeto = false; a.aura = 0; a.colore = null; n++;
     }
-    tEntrata = null; entrate.ferma(); carta.className = 'sm-carta'; attori.forEach((a) => { a.visibile = true; a.f = finto(1); }); schiera(miei, loro); inquadra(larga({ presa: 3 })); occhio.z += 2.5; urla('Combattete!'); suona('event'); lampo(0.4); await dura(1.15);
+    tEntrata = null; entrate.ferma(); carta.className = 'sm-carta'; attori.forEach((a) => { a.visibile = true; a.f = finto(1); }); schiera(miei, loro); inquadra(larga({ presa: 3 })); occhio.z += 2.5; urla('Combattete!'); suona('combatti'); lampo(0.4); await dura(1.15);
   }
 
   const recita = (f) => async (spec) => { try { await f(spec); } catch (e) { console.error('sfida:', e); if (!attori.length) throw e; } finally { await chiudiScena(); } };
