@@ -35,8 +35,8 @@ const c = (da, a, x, y, r, danno, ang, base, cresc, altro) => ({ da, a, x, y, r,
 
 export const MOSSE = {
   // --- a terra, colpo leggero
-  jab1: { nome: 'Pugno diretto', cinese: '直拳', dura: 17, colpi: [c(4, 6, 0.75, 1.3, 0.42, 2.5, 60, 14, 20)], poi: 'jab2', poiDa: 7 },
-  jab2: { nome: 'Pugno a catena', cinese: '連環拳', dura: 18, colpi: [c(4, 6, 0.8, 1.3, 0.42, 2.5, 60, 14, 20)], poi: 'jab3', poiDa: 7, moto: [[2, 1.8]] },
+  jab1: { nome: 'Pugno diretto', cinese: '直拳', dura: 17, colpi: [c(4, 6, 0.75, 1.3, 0.42, 2.5, 60, 14, 20)], poiDa: 7 },
+  jab2: { nome: 'Pugno a catena', cinese: '連環拳', dura: 18, colpi: [c(4, 6, 0.8, 1.3, 0.42, 2.5, 60, 14, 20)], poiDa: 7, moto: [[2, 1.8]] },
   jab3: { nome: 'Spinta An', cinese: '按', dura: 31, colpi: [c(6, 9, 0.85, 1.25, 0.5, 5, 38, 44, 72)], moto: [[4, 3]] },
   avanti: { nome: 'Pugno coperto', cinese: '掩手肱拳', dura: 31, colpi: [c(9, 12, 0.95, 1.25, 0.46, 10, 36, 26, 82)], moto: [[6, 4.2]] },
   su: { nome: "Gallo d'Oro", cinese: '金雞獨立', dura: 27, colpi: [c(6, 11, 0.42, 1.45, 0.55, 8, 86, 34, 78)] },
@@ -92,6 +92,72 @@ export const MOSSE = {
   mortaio: { nome: 'Il Guardiano pesta il mortaio', cinese: '金剛搗碓', dura: 52, colpi: [c(22, 25, 0.1, 0.45, 0.7, 14, 80, 40, 80), c(22, 28, 0.2, 0.15, 1.9, 8, 72, 44, 60, { terra: true })], onda: 22, inAria: 'ariaGiu' },
 };
 
+// --- variazioni dei colpi normali. Nello stesso gruppo cambiano arto e figura, mai il momento in cui il colpo arriva: le dita non si confondono.
+Object.assign(MOSSE, {
+  // anelli delle sequenze leggere
+  palmo1: { nome: 'Palmo al petto', cinese: '單推', dura: 17, colpi: [c(4, 6, 0.78, 1.3, 0.42, 2.5, 60, 14, 20)], poiDa: 7 },
+  basso1: { nome: 'Calcio alla tibia', cinese: '踢腳', dura: 18, colpi: [c(4, 6, 0.8, 0.5, 0.46, 2.5, 62, 14, 20)], poiDa: 7 },
+  gancio1: { nome: 'Gancio corto', cinese: '貫拳', dura: 18, colpi: [c(4, 6, 0.72, 1.35, 0.46, 2.5, 60, 14, 20)], poiDa: 7, moto: [[2, 2.4]] },
+  gomito1: { nome: 'Gomito orizzontale', cinese: '橫肘', dura: 19, colpi: [c(5, 7, 0.62, 1.25, 0.5, 3, 60, 14, 20)], poiDa: 8, moto: [[2, 3.4]] },
+  ginocchio1: { nome: 'Ginocchiata', cinese: '提膝', dura: 19, colpi: [c(5, 7, 0.6, 0.95, 0.5, 3, 62, 14, 20)], poiDa: 8, moto: [[2, 3.4]] },
+  medio1: { nome: 'Calcio circolare', cinese: '橫踢', dura: 20, colpi: [c(5, 7, 0.82, 1.05, 0.48, 3, 60, 14, 20)], poiDa: 8, moto: [[2, 2]] },
+  montante1: { nome: 'Montante', cinese: '衝天捶', dura: 31, colpi: [c(6, 9, 0.66, 1.45, 0.54, 5, 76, 46, 70)], moto: [[3, 3.4]] },
+  frontale1: { nome: 'Calcio di tallone', cinese: '蹬腳', dura: 32, colpi: [c(7, 10, 0.95, 1.05, 0.5, 5.5, 36, 44, 74)], moto: [[4, 2.6]] },
+  giro1: { nome: 'Gomito girato', cinese: '轉身肘', dura: 34, colpi: [c(8, 11, 0.7, 1.25, 0.54, 6, 42, 44, 74)], moto: [[4, 4]] },
+  // chiusure: durante una sequenza leggera, il tasto forte
+  chiudiMontante: { nome: 'Montante a chiudere', cinese: '衝天捶', dura: 37, colpi: [c(9, 13, 0.66, 1.5, 0.58, 9, 80, 38, 84)], moto: [[6, 5]] },
+  chiudiMartello: { nome: "Gancio dall'alto a chiudere", cinese: '劈捶', dura: 37, colpi: [c(9, 12, 0.85, 1.3, 0.54, 9, 34, 36, 84)], moto: [[6, 5]] },
+  chiudiCalcio: { nome: 'Calcio laterale a chiudere', cinese: '側踹', dura: 38, colpi: [c(9, 13, 0.98, 1.15, 0.52, 9, 36, 36, 84)], moto: [[5, 4]] },
+  // leggero in avanti
+  gancio: { nome: 'Gancio', cinese: '貫拳', dura: 31, colpi: [c(9, 12, 0.85, 1.35, 0.52, 10, 42, 26, 82)], moto: [[6, 5]] },
+  frontale: { nome: 'Calcio di tallone', cinese: '蹬腳', dura: 32, colpi: [c(9, 12, 0.98, 1.1, 0.48, 9.5, 34, 27, 82)], moto: [[5, 3.4]] },
+  gomitoAvanti: { nome: "Gomito che entra", cinese: '頂肘', dura: 31, colpi: [c(9, 13, 0.7, 1.25, 0.52, 10.5, 38, 26, 80)], moto: [[5, 7]] },
+  ginocchioAvanti: { nome: 'Ginocchiata in avanzata', cinese: '進步膝', dura: 31, colpi: [c(9, 13, 0.66, 1.0, 0.54, 10, 56, 28, 78)], moto: [[5, 7]] },
+  // leggero in su, in giù, in corsa
+  montante: { nome: 'Montante', cinese: '衝天捶', dura: 28, colpi: [c(6, 11, 0.46, 1.55, 0.56, 8, 84, 34, 78)] },
+  gomitoSu: { nome: 'Gomito al mento', cinese: '挑肘', dura: 27, colpi: [c(6, 11, 0.44, 1.45, 0.55, 8, 82, 34, 78)] },
+  basso: { nome: 'Calcio alla caviglia', cinese: '低踢', dura: 25, colpi: [c(6, 10, 0.82, 0.32, 0.46, 7, 72, 36, 56)] },
+  terra: { nome: 'Pugno a terra', cinese: '栽捶', dura: 26, colpi: [c(6, 10, 0.72, 0.45, 0.5, 7, 70, 36, 56)] },
+  ginocchioCorsa: { nome: 'Ginocchiata in corsa', cinese: '衝膝', dura: 33, colpi: [c(6, 14, 0.6, 1.05, 0.52, 9, 56, 48, 64)], moto: [[1, 9.5], [16, 3]] },
+  calcioCorsa: { nome: 'Calcio laterale in corsa', cinese: '跑步踹', dura: 34, colpi: [c(6, 13, 0.85, 1.1, 0.46, 9, 42, 48, 66)], moto: [[1, 9], [15, 3]] },
+  // forte
+  martello: { nome: "Gancio dall'alto", cinese: '劈捶', dura: 45, carica: 8, colpi: [c(16, 19, 0.95, 1.3, 0.58, 16.5, 34, 28, 97)], moto: [[13, 6]] },
+  calcioLato: { nome: 'Calcio laterale', cinese: '側踹', dura: 46, carica: 8, colpi: [c(16, 20, 1.05, 1.15, 0.54, 16, 36, 28, 97)], moto: [[13, 4.5]] },
+  calcioLoto: { nome: 'Calcio del loto a mezzaluna', cinese: '擺蓮腿', dura: 46, carica: 8, colpi: [c(16, 20, 0.88, 1.35, 0.6, 15.5, 46, 28, 97)], moto: [[13, 5]] },
+  gomitoGiro: { nome: 'Gomito girato', cinese: '轉身肘', dura: 46, carica: 8, colpi: [c(16, 20, 0.75, 1.25, 0.6, 16.5, 38, 28, 96)], moto: [[12, 8]] },
+  // forte in su e in giù
+  montanteForte: { nome: 'Il pugno buca il cielo', cinese: '衝天炮', dura: 45, carica: 6, colpi: [c(12, 15, 0.55, 1.1, 0.6, 4, 88, 40, 12), c(17, 22, 0.42, 1.95, 0.66, 12, 86, 34, 95, { g: 1 })] },
+  pestone: { nome: 'Piede che trema', cinese: '震腳', dura: 44, carica: 5, colpi: [c(10, 13, 0.55, 0.45, 0.62, 13, 32, 30, 82), c(10, 15, -0.55, 0.3, 0.62, 13, 148, 30, 82)], onda: 10 },
+  // in aria
+  ginocchioVolo: { nome: 'Ginocchiata volante', cinese: '飛膝', dura: 40, aria: true, atterra: 11, colpi: [c(9, 16, 0.6, 1.05, 0.56, 11, 50, 30, 84)] },
+  pugnoVolo: { nome: 'Pugno in volo', cinese: '飛捶', dura: 40, aria: true, atterra: 11, colpi: [c(9, 14, 0.85, 1.15, 0.5, 11, 40, 30, 86)] },
+  // --- presa: batte la guardia, e se il tempo è giusto diventa una leva
+  presa: { nome: 'Presa', cinese: '擒拿', dura: 36, colpi: [c(6, 9, 0.62, 1.2, 0.38, 0, 0, 0, 0, { presa: true })], moto: [[3, 3.6]] },
+});
+
+/** Sequenze del colpo leggero: pugni, gomiti, ginocchia e calci mescolati. A ogni raffica ne esce una diversa. */
+export const SERIE = [
+  ['jab1', 'jab2', 'jab3'], ['palmo1', 'gomito1', 'ginocchio1', 'montante1'], ['jab1', 'gancio1', 'frontale1'], ['basso1', 'jab2', 'gomito1', 'giro1'],
+  ['jab1', 'ginocchio1', 'gancio1', 'frontale1'], ['palmo1', 'medio1', 'giro1'], ['basso1', 'gancio1', 'ginocchio1', 'montante1'], ['palmo1', 'jab2', 'medio1', 'jab3'],
+];
+const CHIUSURE = ['chiudiMontante', 'chiudiMartello', 'chiudiCalcio'], CORSE = ['corsa', 'ginocchioCorsa', 'calcioCorsa'];
+
+/** Le leve dello stile Chen (擒拿): due corpi, una figura sola. Tempi in fotogrammi.
+    crac = [fotogramma, danno] prima del colpo finale; lui = dove sta l'avversario: [fotogramma, avanti, su]; gira = alla fine chi tiene guarda dall'altra parte. */
+const leva = (nome, cinese, dura, finale, crac, lui, altro) => ({ nome, cinese, dura, ferma: true, colpi: [finale], leva: { crac, lui, ...altro } });
+Object.assign(MOSSE, {
+  levaFilo: leva("Il filo d'oro avvolge il polso", '金絲纏腕', 112, c(76, 77, 0.9, 1, 0.5, 10, 36, 48, 78), [[28, 4]], [[0, 0.78, 0], [28, 0.74, 0], [76, 0.84, 0]]),
+  levaSchiena: leva('Lampo attraverso la schiena', '閃通背', 104, c(66, 67, 0.9, 0.3, 0.5, 11, 62, 52, 74), [[26, 3]], [[0, 0.78, 0], [30, 0.42, 0], [40, 0.24, 0.42], [48, -0.12, 0.72], [57, -0.66, 0.42], [66, -0.95, 0]], { gira: true, onda: true }),
+  levaPiccola: leva('Piccola presa e colpo', '小擒打', 112, c(78, 79, 0.7, 1.5, 0.5, 8, 64, 48, 78), [[26, 3], [54, 4]], [[0, 0.78, 0], [26, 0.8, 0], [54, 0.66, 0], [78, 0.68, 0]]),
+  levaCriniera: leva('Separare la criniera al cavallo', '野馬分鬃', 116, c(80, 81, 0.9, 0.3, 0.5, 9, 68, 52, 74), [[50, 5]], [[0, 0.78, 0], [30, 0.6, 0], [50, 0.02, 0], [80, 0.02, 0]], { onda: true }),
+  levaSpalla: leva('La schiena si piega e colpisce', '背折靠', 104, c(64, 65, 0.6, 1.2, 0.5, 11, 32, 50, 80), [[32, 4]], [[0, 0.78, 0], [32, 0.56, 0], [54, 0.6, 0], [64, 0.46, 0]]),
+});
+export const LEVE = Object.keys(MOSSE).filter((k) => MOSSE[k].leva);
+/** Con una direzione si sceglie la leva, senza ne esce una a sorte. */
+const LEVA_DI = { avanti: 'levaCriniera', dietro: 'levaSchiena', su: 'levaSpalla', giu: 'levaFilo' };
+/** Presa: il cerchio si chiude tra `da` e `a`; chi è preso può liberarsi una volta sola, tra `scappa[0]` e `scappa[1]`. */
+export const PRESA = { da: 17, a: 27, fine: 36, scappa: [4, 15], contro: 30 };
+
 /** Le figure dell'attacco normale nelle sfide con le carte: solo Taijiquan stile Chen, dalla Laojia Yilu e dalla Paochui (Erlu).
     [nome, ideogrammi, mossa che ha già la posa oppure niente se la posa è sua, colpi, durata]. In Smash non si usano. */
 const FIGURE_CHEN = {
@@ -111,10 +177,12 @@ const FIGURE_CHEN = {
 for (const [k, [nome, cinese, come, colpi, dura]] of Object.entries(FIGURE_CHEN)) MOSSE[k] = { ...(come ? MOSSE[come] : { dura }), nome, cinese, ...(come && { come }), ...(colpi && { colpi }) };
 export const FIGURE = Object.keys(FIGURE_CHEN);
 
+/** Ogni comando ha un mazzo di colpi: prima di rivederne uno si vedono tutti gli altri. */
+const AVANTI = ['avanti', 'gancio', 'frontale', 'gomitoAvanti', 'ginocchioAvanti'], FORTE = ['forte', 'martello', 'calcioLato', 'calcioLoto', 'gomitoGiro'];
 export const COMANDI = {
-  leggero: { fermo: 'jab1', avanti: 'avanti', dietro: 'avanti', su: 'su', giu: 'giu' },
-  forte: { fermo: 'forte', avanti: 'forte', dietro: 'forte', su: 'forteSu', giu: 'forteGiu' },
-  aria: { fermo: 'aria', avanti: 'ariaAvanti', dietro: 'ariaDietro', su: 'ariaSu', giu: 'ariaGiu' },
+  leggero: { avanti: AVANTI, dietro: AVANTI, su: ['su', 'montante', 'gomitoSu'], giu: ['giu', 'basso', 'terra'] },
+  forte: { fermo: FORTE, avanti: FORTE, dietro: FORTE, su: ['forteSu', 'montanteForte'], giu: ['forteGiu', 'pestone'] },
+  aria: { fermo: ['aria'], avanti: ['ariaAvanti', 'ginocchioVolo', 'pugnoVolo'], dietro: ['ariaDietro'], su: ['ariaSu'], giu: ['ariaGiu'] },
 };
 
 // Schede: gli speciali vengono dalle mosse della carta, forza e peso da ATK e DEF.
@@ -122,11 +190,11 @@ export const SCHEDE = {
   samuele: { nome: 'Samuele Contessa', atk: 90, def: 70, agile: 1.06, forza: -0.05, peso: -2, speciali: { fermo: 'videopatia', lato: 'gomiti', su: 'nuvole', giu: 'drago' } },
   chen: { nome: 'Chen Delang', atk: 80, def: 70, agile: 0.94, peso: 5, forza: 0.02, speciali: { fermo: 'addestramento', lato: 'spallata', su: 'tallone', giu: 'mortaio' } },
   elia: { nome: 'Elia Moretton', atk: 85, def: 75, agile: 1, forza: -0.02, speciali: { fermo: 'perfezionismo', lato: 'frusta', su: 'nuvole', giu: 'disallineamento' } },
-  andrea: { nome: 'Andrea', atk: 90, def: 75, agile: 1.03, forza: 0.09, peso: 6, speciali: { fermo: 'calma', lato: 'rimprovero', su: 'gru', giu: 'tigre' } },
+  andrea: { nome: 'Andrea', atk: 90, def: 75, agile: 1.03, forza: 0.06, peso: 4, speciali: { fermo: 'calma', lato: 'rimprovero', su: 'gru', giu: 'tigre' } },
   strahinja: { nome: 'Strahinja Crnic', atk: 80, def: 70, agile: 0.99, speciali: { fermo: 'dolori', lato: 'confusionaria', su: 'tallone', giu: 'turbine' } },
   katya: { nome: 'Katya', atk: 65, def: 70, agile: 1.07, forza: 0.09, peso: 3, speciali: { fermo: 'firma', lato: 'annotazione', su: 'gru', giu: 'ago' } },
   chicca: { nome: 'Chicca Fossa', atk: 65, def: 60, agile: 1.12, forza: 0.14, peso: 9, speciali: { fermo: 'blocco', lato: 'ventaglio', su: 'fenice', giu: 'spola' } },
-  niccolo: { nome: 'Niccolò Cividini', atk: 70, def: 65, agile: 0.93, peso: 8, forza: 0.04, speciali: { fermo: 'lei', lato: 'orso', su: 'cielo', giu: 'mutandone' } },
+  niccolo: { nome: 'Niccolò Cividini', atk: 70, def: 65, agile: 0.93, peso: 7, forza: 0.01, speciali: { fermo: 'lei', lato: 'orso', su: 'cielo', giu: 'mutandone' } },
 };
 
 for (const [id, [nome, atk, def, , , , , speciali]] of Object.entries(ALTRI)) {
@@ -166,11 +234,13 @@ function nuovoLottatore(id, i, vite) {
     stato: 'libero', t: 0, mossa: null, presi: null, carica: 0, salti: 1, stacco: 0, fermo: 0, stordito: 0, tipo: '',
     scudo: REG.scudo, inv: 0, schivateAria: 1, bordo: 0, appigli: 0, rapida: false,
     ...sano(), potenziato: false, scordato: false, desto: 0, coda: {}, ultimo: -1, corre: false, combo: 0, comboT: 0, volo: 0, kos: 0,
+    serie: -1, anello: 0, altro: -1, tentato: false, contro: 0,
+    mazzi: { serie: 0, chiusa: 0, corsa: 0, leva: 0, leggeroavanti: 0, leggerosu: 0, leggerogiu: 0, fortefermo: 0, fortesu: 0, fortegiu: 0, ariafermo: 0, ariaavanti: 0, ariadietro: 0, ariasu: 0, ariagiu: 0 },
   };
 }
 
 export function creaPartita({ lottatori, vite = 3, seme = 1 }) {
-  return { t: 0, seme, finita: false, vincitore: null, lottatori: lottatori.map((id, i) => nuovoLottatore(id, i, vite)), eventi: [] };
+  return { t: 0, seme, finita: false, vincitore: null, leva: '', levaT: 0, levaA: -1, levaB: -1, lottatori: lottatori.map((id, i) => nuovoLottatore(id, i, vite)), eventi: [] };
 }
 
 const manda = (p, tipo, dati) => p.eventi.push({ tipo, ...dati });
@@ -199,6 +269,16 @@ function direzione(f, com) {
   return 'fermo';
 }
 
+/** Pesca da un mazzo. `mazzi[quale]` ha un bit acceso per ogni carta già uscita; finito il mazzo si rimescola, senza ripetere l'ultima. */
+function pesca(p, f, quale, lista) {
+  if (lista.length < 2) return lista[0];
+  let usate = f.mazzi[quale]; const libere = lista.map((_, k) => k).filter((k) => !(usate & (1 << k))), k = libere[Math.floor(caso(p) * libere.length)];
+  usate |= 1 << k; f.mazzi[quale] = usate === (1 << lista.length) - 1 ? 1 << k : usate;
+  return lista[k];
+}
+/** Il prossimo colpo della sequenza in corso, se ce n'è uno. */
+const seguito = (f) => (f.stato === 'mossa' && SERIE[f.serie]?.[f.anello] === f.mossa ? SERIE[f.serie][f.anello + 1] : undefined);
+
 /** Prova a far partire un attacco dalla coda dei comandi. */
 function attacca(p, f, com, solo) {
   const d = f.verso ?? direzione(f, com);
@@ -213,10 +293,11 @@ function attacca(p, f, com, solo) {
   for (const tasto of ['forte', 'leggero']) {
     if (solo && !solo.includes(tasto)) continue;
     if (!usa(f, tasto)) continue;
-    if (!f.terra && !f.stacco) { inizia(p, f, COMANDI.aria[d]); return true; }
+    if (!f.terra && !f.stacco) { inizia(p, f, pesca(p, f, 'aria' + d, COMANDI.aria[d])); return true; }
     if (d === 'dietro') f.dir = -f.dir;
-    if (tasto === 'leggero' && f.corre && (d === 'avanti' || d === 'dietro')) inizia(p, f, 'corsa');
-    else inizia(p, f, COMANDI[tasto][d]);
+    if (tasto === 'leggero' && f.corre && (d === 'avanti' || d === 'dietro')) inizia(p, f, pesca(p, f, 'corsa', CORSE));
+    else if (tasto === 'leggero' && d === 'fermo') { f.serie = SERIE.indexOf(pesca(p, f, 'serie', SERIE)); f.anello = 0; inizia(p, f, SERIE[f.serie][0]); }
+    else { const q = d === 'dietro' || (d === 'avanti' && tasto === 'forte') ? (tasto === 'forte' ? 'fermo' : 'avanti') : d; inizia(p, f, pesca(p, f, tasto + q, COMANDI[tasto][q])); }
     return true;
   }
   return false;
@@ -244,7 +325,7 @@ function controllaLibero(p, f, com) {
     if (--f.stacco === 0) { salta(p, f, com.saltoTenuto || com.y > 0.5 ? REG.salto : REG.saltoCorto); f.salti = 1; manda(p, 'salto', { i: f.i }); }
     return;
   }
-  if (attacca(p, f, com)) return;
+  if (prendi(p, f, com) || attacca(p, f, com)) return;
   if (f.terra) {
     if (com.guardia && f.scudo > 4) {
       if (Math.abs(com.x) > 0.6 && !f.eraGuardia) { schiva(p, f, com); return; }
@@ -258,7 +339,7 @@ function controllaLibero(p, f, com) {
       f.corre = Math.abs(f.vx) > REG.corsa * f.agile * 0.75;
     } else { f.vx = verso(f.vx, 0, REG.attrito * TICK); f.corre = false; }
   } else {
-    if (com.guardiaOra && schiva(p, f, com)) return;
+    if (com.guardiaOra && !com.leggero && schiva(p, f, com)) return;
     if (f.salti > 0 && usa(f, 'salto')) { f.salti--; salta(p, f, REG.salto2); if (Math.abs(com.x) > 0.3) f.vx = com.x * REG.ariaMax * 0.8; manda(p, 'salto', { i: f.i, doppio: true }); return; }
     guidaInAria(f, com);
   }
@@ -280,7 +361,11 @@ function controllaMossa(p, f, com) {
   if (m.dona?.[0] === f.t) for (const [k, v] of Object.entries(m.dona[1])) dona(p, f, k, v);
   if (m.onda === f.t) manda(p, 'onda', { i: f.i, x: f.x, y: f.y });
   for (const h of m.colpi) if (f.t === h.da) manda(p, 'fendente', { i: f.i, forte: h.danno > 9, lampo: h.lampo });
-  if (m.poi && f.t >= m.poiDa && f.presi.size !== undefined && usa(f, 'leggero')) { inizia(p, f, m.poi); return; }
+  const poi = seguito(f);
+  if (poi && f.t >= m.poiDa) {
+    if (usa(f, 'forte')) { inizia(p, f, pesca(p, f, 'chiusa', CHIUSURE)); return; }
+    if (usa(f, 'leggero')) { f.anello++; inizia(p, f, poi); return; }
+  }
   // dopo un colpo leggero a segno si può saltare o collegare uno speciale: è da qui che nascono le combo
   if (f.presi.size && !m.carica && f.t > m.colpi.at(-1).a && !m.impotente) {
     if (!SCHEDE_SPECIALI.has(f.mossa) && attacca(p, f, com, ['speciale'])) return;
@@ -387,6 +472,7 @@ function controlla(p, f, com) {
   if (f.veleno > 0 && f.veleno % 30 === 0 && !inAttesa(f)) { f.danno = Math.min(999, f.danno + 1); manda(p, 'veleno', { i: f.i }); }
   for (const e of EFFETTI) if (f[e] > 0) f[e]--;
   if (f.desto > 0) f.desto--;
+  if (f.contro > 0) f.contro--;
   if (f.comboT > 0 && --f.comboT === 0) f.combo = 0;
   if (f.stato !== 'guardia') f.scudo = Math.min(REG.scudo, f.scudo + REG.scudoCresce);
   switch (f.stato) {
@@ -407,6 +493,7 @@ function controlla(p, f, com) {
       f.t++; f.scudo -= REG.scudoCala;
       if (f.stordito > 0) { f.stordito--; break; }
       if (f.scudo <= 0) { rompi(p, f); break; }
+      if (prendi(p, f, com)) break;
       if (usa(f, 'salto')) { vaiA(f, 'libero'); f.stacco = REG.stacco; break; }
       if (com.xOra) { schiva(p, f, com); break; }
       if (com.y < -0.6 && f.giuPrima > -0.6) { schiva(p, f, VUOTO); break; }
@@ -421,6 +508,8 @@ function controlla(p, f, com) {
       if (f.t >= dura) vaiA(f, 'libero');
       break;
     }
+    case 'tiene': tiene(p, f, com); break;
+    case 'preso': preso(p, f, com); break;
     case 'stordito': if (++f.t >= f.stordito) { f.stordito = 0; f.scudo = Math.max(f.scudo, REG.scudo * 0.5); vaiA(f, 'libero'); } break;
     case 'bordo': controllaBordo(p, f, com); break;
     case 'salita':
@@ -432,6 +521,74 @@ function controlla(p, f, com) {
   }
   f.giuPrima = com.y;
   f.eraGuardia = !!com.guardia;
+}
+
+/** Guardia + leggero: presa. Subito dopo una parata perfetta l'avversario è già sbilanciato, e la leva parte senza altro. */
+function prendi(p, f, com) {
+  const b = p.lottatori[f.altro];
+  if (f.contro > 0 && f.terra && (f.coda.leggero > 0 || f.coda.speciale > 0 || f.coda.forte > 0)) {
+    f.contro = 0;
+    if (b?.terra && b.inv <= 0 && !inAttesa(b) && b.y === f.y && Math.abs(b.x - f.x) < 2.1) { f.dir = Math.sign(b.x - f.x) || f.dir; faiLeva(p, f, b, scegliLeva(p, f, com)); return true; }
+  }
+  if (!com.guardia || !f.terra || !usa(f, 'leggero')) return false;
+  if (Math.abs(com.x) > 0.35) f.dir = Math.sign(com.x);
+  inizia(p, f, 'presa'); return true;
+}
+const scegliLeva = (p, f, com) => LEVA_DI[direzione(f, com)] ?? pesca(p, f, 'leva', LEVE);
+const scarica = (f) => { f.coda = {}; f.vx = f.vy = 0; f.stacco = 0; f.stordito = 0; f.volo = 0; f.corre = false; };
+/** Le mani si chiudono sul polso: da qui chi tiene aspetta il momento giusto, chi è preso prova a sfilarsi. */
+function afferra(p, a, b) {
+  if (a.stato !== 'mossa' || !b.terra || b.y !== a.y || b.stato === 'preso' || b.stato === 'tiene') return;
+  if (b.desto > 0 || (b.stato === 'mossa' && b.mossa === 'presa')) { sciogli(p, a, b); return; } // appena uscito da una leva, o si sono presi a vicenda
+  vaiA(a, 'tiene'); vaiA(b, 'preso'); scarica(a); scarica(b); a.fermo = b.fermo = 0;
+  a.altro = b.i; b.altro = a.i; b.tentato = false; b.dir = -a.dir; accosta(a, b, 0.78);
+  manda(p, 'presa', { i: a.i, su: b.i });
+}
+/** Mette b davanti ad a; se lì finisce il ring, arretra a. */
+function accosta(a, b, d) { b.x = a.x; b.appoggio = a.appoggio; sposta(b, a.dir * d); a.x = b.x; sposta(a, -a.dir * d); }
+function sciogli(p, a, b) {
+  for (const f of [a, b]) { vaiA(f, 'atterraggio'); scarica(f); f.stordito = 14; }
+  a.vx = -a.dir * 6; b.vx = a.dir * 6; b.desto = Math.max(b.desto, 40);
+  manda(p, 'sciolta', { i: b.i, da: a.i, x: (a.x + b.x) / 2, y: a.y + 1.2 });
+}
+function tiene(p, f, com) {
+  const b = p.lottatori[f.altro]; f.t++;
+  if (b?.stato !== 'preso' || b.altro !== f.i) { vaiA(f, 'libero'); return; }
+  const preme = com.leggero || com.forte || com.speciale;
+  if (preme && f.t >= PRESA.da && f.t <= PRESA.a) faiLeva(p, f, b, scegliLeva(p, f, com));
+  else if (preme || f.t >= PRESA.fine) { // fuori tempo: resta solo una spinta
+    f.stato = 'mossa'; f.mossa = 'jab3'; f.serie = -1; f.t = MOSSE.jab3.colpi[0].da; f.presi = new Set([`0:${b.i}`]); b.stato = 'libero'; b.desto = Math.max(b.desto, 40);
+    colpisci(p, f, b, MOSSE.jab3.colpi[0], { x: b.x, y: b.y + 1.2 }); manda(p, 'mancata', { i: f.i });
+  }
+}
+function preso(p, f, com) {
+  const a = p.lottatori[f.altro]; f.t++;
+  if (a?.stato !== 'tiene' || a.altro !== f.i) { vaiA(f, 'libero'); return; }
+  if (f.tentato || !(com.leggero || com.forte || com.speciale || com.guardiaOra)) return;
+  f.tentato = true; // un tentativo solo: pestare i tasti a caso non serve
+  if (f.t >= PRESA.scappa[0] && f.t <= PRESA.scappa[1]) sciogli(p, a, f);
+}
+/** Comincia la leva: finché dura, in campo si muovono solo loro due. */
+export function faiLeva(p, a, b, nome) {
+  for (const f of [a, b]) { vaiA(f, 'leva'); scarica(f); f.mossa = nome; f.fermo = 0; }
+  b.stato = 'levato'; b.dir = -a.dir; b.desto = 260; a.presi = new Set([`0:${b.i}`]); a.altro = b.i; accosta(a, b, 0.78);
+  Object.assign(p, { leva: nome, levaT: 0, levaA: a.i, levaB: b.i });
+  manda(p, 'leva', { i: a.i, su: b.i, nome });
+}
+function avanzaLeva(p, comandi) {
+  const a = p.lottatori[p.levaA], b = p.lottatori[p.levaB], m = MOSSE[p.leva], { crac, lui, gira, onda } = m.leva, h = m.colpi[0], t = ++p.levaT;
+  p.lottatori.forEach((f, i) => { const k = comandi[i] ?? VUOTO; f.guardiaPrima = !!k.guardia; f.xPrima = k.x ?? 0; f.giuPrima = k.y ?? 0; f.com = { ...VUOTO, ...k }; });
+  a.t = b.t = t;
+  let j = 1; while (j < lui.length - 1 && lui[j][0] < t) j++;
+  const [t0, x0, y0] = lui[j - 1], [t1, x1, y1] = lui[j], k = limita((t - t0) / (t1 - t0), 0, 1);
+  b.x = a.x; sposta(b, (x0 + (x1 - x0) * k) * a.dir); b.y = a.y + y0 + (y1 - y0) * k;
+  for (const [q, danno] of crac) if (q === t) { const d = danno * a.potenza; b.danno = Math.min(999, b.danno + d); manda(p, 'crac', { i: b.i, da: a.i, danno: d }); }
+  if (t < h.da) return;
+  p.leva = ''; b.y = a.y; b.terra = true; b.stato = 'libero'; b.mossa = null;
+  if (gira) a.dir = -a.dir;
+  a.stato = 'mossa'; a.t = h.a + 1;
+  manda(p, 'levaFine', { i: a.i, su: b.i }); if (onda) manda(p, 'onda', { i: a.i, x: b.x, y: b.y });
+  colpisci(p, a, b, h, { x: b.x, y: b.y + h.y });
 }
 
 function rompi(p, f) { vaiA(f, 'stordito'); f.stordito = REG.scudoRotto; f.scudo = 0; f.vx = 0; manda(p, 'scudoRotto', { i: f.i }); }
@@ -458,6 +615,7 @@ export function forzaVolo(danno, percento, peso, base, cresc) {
 }
 
 function colpisci(p, a, b, h, dove) {
+  if (h.presa) { afferra(p, a, b); return; }
   const m = MOSSE[a.mossa];
   let danno = h.danno * a.potenza * (1 + (a.carica / REG.carica) * (REG.caricaMax - 1));
   let doppio = false;
@@ -475,7 +633,7 @@ function colpisci(p, a, b, h, dove) {
   if (b.stato === 'guardia' && !h.fora) {
     const perfetta = b.t <= REG.parata;
     b.dir = davanti;
-    if (perfetta) { a.fermo = lag + 9; b.scudo = Math.min(REG.scudo, b.scudo + 4); manda(p, 'parata', { i: b.i, da: a.i, ...dove }); return; }
+    if (perfetta) { a.fermo = lag + 9; b.scudo = Math.min(REG.scudo, b.scudo + 4); b.contro = PRESA.contro; b.altro = a.i; manda(p, 'parata', { i: b.i, da: a.i, ...dove }); return; }
     b.scudo -= danno * 1.15; b.stordito = Math.round(danno * 0.75 + 2);
     b.vx = -davanti * Math.min(7, 1.5 + danno * 0.3); a.vx -= a.dir * 1.2;
     manda(p, 'guardia', { i: b.i, da: a.i, danno, ...dove });
@@ -511,7 +669,7 @@ function colpisci(p, a, b, h, dove) {
   b.spintaX = dx * v; b.spintaY = dy * v; b.volo = v; b.cade = 0; b.vx = b.spintaX; b.vy = b.spintaY; b.stacco = 0; b.corre = false; b.rapida = false;
   b.dir = davanti; b.tipo = kb > 78 ? 'volo' : h.y < 0.5 ? 'basso' : h.ang > 70 ? 'alto' : 'medio';
   b.giro = a.dir;
-  if (v * dy > 2.2 || !b.terra) { b.terra = false; b.appoggio = null; }
+  if (v * dy > 2.2 || !b.terra) { b.terra = false; b.appoggio = null; } else b.spintaY = b.vy = 0; // troppo debole per staccarlo da terra
   colpo(kb, ang);
 }
 
@@ -532,8 +690,9 @@ export function passo(p, comandi) {
   p.eventi = [];
   p.t++;
   const L = p.lottatori;
+  if (p.leva) { avanzaLeva(p, comandi); return p.eventi; }
   L.forEach((f, i) => {
-    if (f.stato === 'eliminato') return;
+    if (f.stato === 'eliminato' || p.leva) return;
     const com = { ...VUOTO, ...comandi[i] };
     if (f.confuso > 0) com.x = -com.x;
     com.guardiaOra = !!com.guardia && !f.guardiaPrima;
@@ -576,6 +735,7 @@ export function passo(p, comandi) {
     }
   }
   for (const [a, b, h, dove, nome] of presi) {
+    if (p.leva || (h.presa && a.mossa !== nome)) continue;
     const era = [a.stato, a.mossa, a.t];
     if (a.mossa !== nome) { a.stato = 'mossa'; a.mossa = nome; } // colpo simultaneo: a è già stato preso in questo fotogramma
     colpisci(p, a, b, h, dove);
@@ -612,9 +772,9 @@ function sposta(f, dx) {
 // ------------------------------------------------------------------ computer ---
 
 const LIVELLI = {
-  facile: { ritardo: 24, errore: 0.5, guardia: 0.12, aggressivo: 0.45, recupero: 0.8 },
-  normale: { ritardo: 12, errore: 0.22, guardia: 0.38, aggressivo: 0.72, recupero: 0.96 },
-  difficile: { ritardo: 5, errore: 0.06, guardia: 0.68, aggressivo: 0.95, recupero: 1 },
+  facile: { ritardo: 24, errore: 0.5, guardia: 0.12, aggressivo: 0.45, recupero: 0.8, leva: 0.35, scappa: 0.08 },
+  normale: { ritardo: 12, errore: 0.22, guardia: 0.38, aggressivo: 0.72, recupero: 0.96, leva: 0.6, scappa: 0.22 },
+  difficile: { ritardo: 5, errore: 0.06, guardia: 0.68, aggressivo: 0.95, recupero: 1, leva: 0.85, scappa: 0.4 },
 };
 
 /** Comandi del computer. La memoria sta in f.ia; il caso viene dal seme della partita. */
@@ -633,6 +793,14 @@ function decide(p, i, livello) {
   const n = nemici.reduce((a, b) => (Math.hypot(a.x - f.x, a.y - f.y) < Math.hypot(b.x - f.x, b.y - f.y) ? a : b));
   const dx = n.x - f.x, dy = n.y - f.y, dist = Math.abs(dx), verso1 = Math.sign(dx) || 1;
   const premi = (tasto, x = 0, y = 0) => { out[tasto] = true; out.x = x; out.y = y; };
+
+  // prese: decide una volta sola se ci riesce
+  if (f.stato === 'tiene' || f.stato === 'preso') {
+    if (f.t <= 1) ia.riesce = caso(p) < (f.stato === 'tiene' ? L.leva : L.scappa);
+    if (f.t === (f.stato === 'tiene' ? (ia.riesce ? PRESA.da + 4 : PRESA.a + 3) : 10) && (ia.riesce || f.stato === 'tiene')) out.leggero = true;
+    return out;
+  }
+  if (f.contro === 20 && caso(p) < L.leva) { out.leggero = out.guardia = true; return out; }
 
   // fuori dal ring: tornare viene prima di tutto
   if (!f.terra && (Math.abs(f.x) > PALCO.meta - 0.2 || f.y < -0.3) && f.stato !== 'bordo') {
@@ -661,7 +829,7 @@ function decide(p, i, livello) {
   if (f.stato === 'mossa') { // carica i colpi forti solo se l'altro è lontano o stordito
     out.forteTenuto = f.carica > 0 ? f.carica < ia.caricaMeta : n.stato === 'stordito' || (dist > 1.8 && livello !== 'facile');
     ia.caricaMeta ??= 20;
-    if (f.presi?.size && caso(p) < 0.35 * L.aggressivo) { if (MOSSE[f.mossa].poi) out.leggero = true; else if (caso(p) < 0.12) premi('speciale', verso1, 0); }
+    if (f.presi?.size && caso(p) < 0.35 * L.aggressivo) { if (seguito(f)) out[caso(p) < 0.2 ? 'forte' : 'leggero'] = true; else if (caso(p) < 0.12) premi('speciale', verso1, 0); }
     return out;
   }
 
@@ -682,6 +850,7 @@ function decide(p, i, livello) {
     const volano = n.danno > 85, vicino = dist < portata && Math.abs(dy) < 1.1;
     if (f.terra && vicino) {
       ia.attacca = false; const r = caso(p), sp = SCHEDE[f.id].speciali, a1 = MOSSE[sp.fermo].colpi.length, a2 = MOSSE[sp.giu].colpi.length;
+      if (n.terra && !(n.desto > 0) && caso(p) < (n.stato === 'guardia' ? 0.45 : 0.06) * L.aggressivo) { premi('leggero', verso1 * 0.5, 0); out.guardia = true; return out; }
       if (n.stato === 'stordito' || (volano && r < 0.5)) premi('forte', verso1, 0);
       else if (r < 0.32) premi('leggero', Math.sign(f.dir) === verso1 ? 0 : verso1 * 0.4, 0);
       else if (r < 0.5) premi('leggero', verso1, 0);

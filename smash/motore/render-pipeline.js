@@ -5,7 +5,7 @@ import { UnrealBloomPass } from '../../vendor/three180.js';
 import { OutputPass } from '../../vendor/three180.js';
 import { GTAOPass } from '../../vendor/three180.js';
 import { createGradePass } from './fx.js';
-import { TIERS, createGovernor } from './quality.js';
+import { LEGGERO, TIERS, createGovernor } from './quality.js';
 
 // Catena: scena (HDR, MSAA, depth) -> occlusione -> luce volumetrica -> bloom ->
 // grading -> output. Un solo rendering della scena: AO e volumetrica leggono la
@@ -57,7 +57,7 @@ class VolumetricPass extends Pass {
   constructor(camera, sun, depthTexture) {
     super();
     this.needsSwap = false;
-    Object.assign(this, { camera, sun });
+    Object.assign(this, { camera, sun, scala: 1 / 2 });
     const make = () => new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false });
     this.a = make();
     this.b = make();
@@ -67,7 +67,7 @@ class VolumetricPass extends Pass {
     this.uniforms = {
       ...common,
       tNoise: { value: noiseVolume() }, tShadow: { value: null }, uShadowMatrix: { value: sun.shadow.matrix }, uHasShadow: { value: 0 },
-      uCamWorld: { value: camera.matrixWorld }, uCamPos: { value: v3() }, uTime: { value: 0 },
+      uCamWorld: { value: camera.matrixWorld }, uCamPos: { value: v3() }, uTime: { value: 0 }, uPassi: { value: 34 },
       uSunDir: { value: v3().set(0, 1, 0) }, uGlowDir: { value: v3().set(0, 1, 0) }, uSunColor: { value: new THREE.Color() }, uAmbient: { value: new THREE.Color() }, uAmbientLow: { value: new THREE.Color() },
       uDensity: { value: new THREE.Vector4(0.02, 0.12, 0, 0.5) }, // densita', decadimento in quota, quota base, irregolarita'
       uMist: { value: new THREE.Vector4(0, 1.5, 24, 8) }, // densita', spessore, raggio interno, sfumatura
@@ -76,13 +76,13 @@ class VolumetricPass extends Pass {
       uLightColor: { value: Array.from({ length: VOLUME_LIGHTS }, () => new THREE.Color(0)) },
     };
     this.march = new THREE.ShaderMaterial({
-      defines: { STEPS: 34, LIGHTS: VOLUME_LIGHTS }, uniforms: this.uniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
+      defines: { LIGHTS: VOLUME_LIGHTS }, uniforms: this.uniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
       vertexShader: FULLSCREEN,
       fragmentShader: /* glsl */ `
         #include <packing>
         precision highp sampler3D;
         ${DEPTH_GLSL}
-        uniform sampler3D tNoise;uniform sampler2D tShadow;uniform mat4 uShadowMatrix,uCamWorld;uniform float uHasShadow,uTime,uFlat;
+        uniform sampler3D tNoise;uniform sampler2D tShadow;uniform mat4 uShadowMatrix,uCamWorld;uniform float uHasShadow,uTime,uFlat;uniform int uPassi;
         uniform vec3 uCamPos,uSunDir,uGlowDir,uSunColor,uAmbient,uAmbientLow,uWind;uniform vec4 uDensity,uMist;uniform vec2 uShaft;
         uniform vec4 uLightPos[LIGHTS];uniform vec3 uLightColor[LIGHTS];varying vec2 vUv;
         const float MAX_DIST=95.;
@@ -111,8 +111,8 @@ class VolumetricPass extends Pass {
           float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
           float mu=dot(rd,uGlowDir);float phase=hg(mu,.78)*.42+hg(mu,.35)*.7+.035;
           vec3 L=vec3(0.);float T=1.;float prev=0.;
-          for(int i=0;i<STEPS;i++){
-            float a=(float(i)+1.)/float(STEPS);float t1=end*a*mix(a,1.,.35);float dt=t1-prev;
+          for(int i=0;i<uPassi;i++){
+            float a=(float(i)+1.)/float(uPassi);float t1=end*a*mix(a,1.,.35);float dt=t1-prev;
             vec3 p=uCamPos+rd*(prev+dt*jit);prev=t1;
             float k=density(p);if(k<1e-5)continue;
             vec3 S=uSunColor*phase*sunlight(p)+mix(uAmbientLow,uAmbient,smoothstep(-2.,14.,p.y));
@@ -147,7 +147,7 @@ class VolumetricPass extends Pass {
   }
 
   setSize(w, h) {
-    const hw = Math.max(1, Math.ceil(w / 2)), hh = Math.max(1, Math.ceil(h / 2));
+    const hw = Math.max(1, Math.ceil(w * this.scala)), hh = Math.max(1, Math.ceil(h * this.scala));
     this.a.setSize(hw, hh);
     this.b.setSize(hw, hh);
     this.texel = new THREE.Vector2(1 / hw, 1 / hh);
@@ -174,8 +174,13 @@ class VolumetricPass extends Pass {
   }
 }
 
-export function createPipeline({ renderer, scene, camera, sun, size, partenza = 0 }) {
-  const [w, h] = size;
+const MEMO = 'stt_grafica';
+/** Il livello che andava bene poco fa: si riparte da li', non dai primi secondi a scatti. */
+const ricorda = () => { try { return Math.min(TIERS.length - 1, Math.max(0, parseInt(sessionStorage.getItem(MEMO), 10) || 0)); } catch { return 0; } };
+
+export function createPipeline({ renderer, scene, camera, sun, size }) {
+  const partenza = LEGGERO ? ricorda() : 0;
+  const [w, h] = size, state = { reflections: true, tier: null };
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }));
   const scenePass = new ScenePass(scene, camera, w, h);
   const gtao = new GTAOPass(scene, camera, w, h);
@@ -185,27 +190,55 @@ export function createPipeline({ renderer, scene, camera, sun, size, partenza = 
   gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
   const volume = new VolumetricPass(camera, sun, scenePass.target.depthTexture);
   const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.4, 0.55, 1.0);
+  const misuraBloom = bloom.setSize.bind(bloom); bloom.setSize = (x, y) => misuraBloom(x * (state.tier?.bloom || 1), y * (state.tier?.bloom || 1));
   const grade = createGradePass();
   for (const pass of [scenePass, gtao, volume, bloom, grade, new OutputPass()]) composer.addPass(pass);
 
-  const state = { reflections: true, tier: null };
   const applyTier = (tier) => {
     state.tier = tier;
     state.reflections = tier.reflections;
+    volume.scala = tier.volume;
+    volume.uniforms.uPassi.value = tier.volumeSteps;
+    gtao.enabled = tier.ao;
+    bloom.enabled = tier.bloom > 0;
+    if (scenePass.target.samples !== tier.msaa) { scenePass.target.samples = tier.msaa; scenePass.target.dispose(); }
     const ratio = Math.min(devicePixelRatio, tier.pixelRatio);
     renderer.setPixelRatio(ratio);
-    composer.setPixelRatio(ratio);
-    volume.march.defines.STEPS = tier.volumeSteps;
-    volume.march.needsUpdate = true;
-    gtao.enabled = tier.ao;
+    composer.setPixelRatio(ratio); // ridimensiona anche le tele di volume e bloom
+    sun.shadow.autoUpdate = tier.ombre === 1;
+    sun.shadow.needsUpdate = true;
     if (sun.shadow.mapSize.x !== tier.shadow) {
       sun.shadow.mapSize.setScalar(tier.shadow);
       sun.shadow.map?.dispose();
       sun.shadow.map = null;
     }
   };
-  const governor = createGovernor(applyTier, { partenza });
+  const governor = createGovernor((n) => { applyTier(TIERS[n]); if (LEGGERO) try { sessionStorage.setItem(MEMO, n); } catch { /* memoria vietata: pazienza */ } }, { partenza });
   applyTier(TIERS[partenza]);
 
-  return { composer, scenePass, gtao, volume, bloom, grade, state, governor, applyTier };
+  renderer.debug.checkShaderErrors = false; // leggere l'esito di ogni shader ferma tutto finche' la scheda non ha finito
+  /** Disegna una volta, fuori schermo, anche quello che ora e' nascosto: shader, texture e maglie sono gia' sulla scheda quando servono. */
+  const scalda = (cosa) => {
+    const com = [], mostra = (o) => { if (!o.isLight) { com.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; } };
+    cosa.traverse(mostra); cosa.traverseAncestors(mostra);
+    sun.shadow.needsUpdate = true;
+    renderer.setRenderTarget(scenePass.target); renderer.render(scene, camera); renderer.setRenderTarget(null);
+    for (const [o, v, f] of com) { o.visible = v; o.frustumCulled = f; }
+  };
+  /** Compila in anticipo per la tela su cui si disegna davvero: per lo schermo verrebbero shader diversi, mai usati. */
+  const compila = async (cosa = scene, prova = true) => {
+    renderer.setRenderTarget(scenePass.target);
+    const fatto = renderer.compileAsync(cosa, camera, scene).catch(() => {});
+    renderer.setRenderTarget(null);
+    await fatto; if (prova) scalda(cosa);
+  };
+
+  let giri = 0;
+  /** Disegna un fotogramma; le ombre, dove il livello lo chiede, si rifanno un giro si' e qualcuno no. */
+  const disegna = (dt) => { if (giri++ % state.tier.ombre === 0) sun.shadow.needsUpdate = true; composer.render(dt); };
+  let ultimo = 0;
+  /** Sul telefono non si corre oltre i 60-90 al secondo (scalda e poi rallenta), e chi non ce la fa va a 30 fissi. */
+  const tocca = (ora) => { if (LEGGERO && ora - ultimo < (governor.lento ? 29 : 10)) return false; ultimo = ora; return true; };
+
+  return { composer, scenePass, gtao, volume, bloom, grade, state, governor, applyTier, compila, disegna, tocca };
 }

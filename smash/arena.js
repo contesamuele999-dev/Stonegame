@@ -54,7 +54,7 @@ export async function creaArena({ scene, renderer, pipeline, leggera = false, id
   const scuro = surfaceMaterial('plank', [0x2a1a12, 0x553420, 0x6a4c30], { tile: 2, normal: 0.9, macro: 0.4, seed: 2 });
   const oro = colore(0xc89040, { metalness: 0.9, roughness: 0.32 }), carta = new THREE.MeshStandardMaterial({ color: 0xd8301a, emissive: 0xff4a1c, emissiveIntensity: 1.15, roughness: 0.7 });
   const metti = (g, m, p = [0, 0, 0], r = [0, 0, 0], s = 1, dove = fermi) => { const o = new THREE.Mesh(g, m); o.position.set(...p); o.rotation.set(...r); if (Array.isArray(s)) o.scale.set(...s); else o.scale.setScalar(s); o.castShadow = o.receiveShadow = true; dove.add(o); return o; };
-  const cubo = (w, h, d, r = 0.04) => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 3, h / 3, d / 3)), cil = (a, b, h, n = 20) => new THREE.CylinderGeometry(a, b, h, n);
+  const cubo = (w, h, d, r = 0.04) => new RoundedBoxGeometry(w, h, d, leggera ? 1 : 2, Math.min(r, w / 3, h / 3, d / 3)), cil = (a, b, h, n = 20) => new THREE.CylinderGeometry(a, b, h, leggera ? Math.ceil(n * 0.6) : n);
 
   const lanterna = (x, y, z, s = 1, luce = null) => {
     const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(s); g.userData.dynamic = true; const a = (geo, m, h, sc) => metti(geo, m, [0, h, 0], [0, 0, 0], sc, g);
@@ -66,7 +66,8 @@ export async function creaArena({ scene, renderer, pipeline, leggera = false, id
 
   mergeStatic(fermi);
   luci.length = Math.min(luci.length, VOLUME_LIGHTS);
-  for (const l of luci) { l.tinta = new THREE.Color(l.c); l.lampada = new THREE.PointLight(l.c, l.i, l.r, 2); l.lampada.position.set(...l.p); gruppo.add(l.lampada); }
+  if (leggera) luci.sort((a, b) => b.i - a.i); // sul telefono fanno luce vera solo le due lampade piu' forti, le altre restano nell'aria
+  for (const l of luci) { l.tinta = new THREE.Color(l.c); l.lampada = new THREE.PointLight(l.c, l.i, l.r, 2); l.lampada.position.set(...l.p); if (!leggera || luci.indexOf(l) < 2) gruppo.add(l.lampada); }
 
   return {
     gruppo, sole, bloom: LOOK.bloom, polvere: LOOK.polvere,

@@ -1,22 +1,22 @@
 // Tastiera, joystick e tocco: ogni sorgente finisce nello stesso comando che legge regole.js.
 const TASTI = [
-  { KeyA: 'sx', KeyD: 'dx', KeyW: 'su', KeyS: 'giu', Space: 'salto', KeyF: 'leggero', KeyG: 'forte', KeyH: 'speciale', KeyR: 'guardia', ShiftLeft: 'guardia' },
-  { ArrowLeft: 'sx', ArrowRight: 'dx', ArrowUp: 'su', ArrowDown: 'giu', ShiftRight: 'salto', Numpad0: 'salto', KeyK: 'leggero', Numpad1: 'leggero', KeyL: 'forte', Numpad2: 'forte', Semicolon: 'speciale', Numpad3: 'speciale', KeyO: 'guardia', NumpadEnter: 'guardia' },
+  { KeyA: 'sx', KeyD: 'dx', KeyW: 'su', KeyS: 'giu', Space: 'salto', KeyF: 'leggero', KeyG: 'forte', KeyH: 'speciale', KeyR: 'guardia', ShiftLeft: 'guardia', KeyE: 'presa' },
+  { ArrowLeft: 'sx', ArrowRight: 'dx', ArrowUp: 'su', ArrowDown: 'giu', ShiftRight: 'salto', Numpad0: 'salto', KeyK: 'leggero', Numpad1: 'leggero', KeyL: 'forte', Numpad2: 'forte', Semicolon: 'speciale', Numpad3: 'speciale', KeyO: 'guardia', NumpadEnter: 'guardia', KeyP: 'presa', NumpadAdd: 'presa' },
 ];
 // da soli si usano le due mani larghe: frecce o WASD per muoversi, J K L per colpire
-const SOLO = { ...TASTI[0], ArrowLeft: 'sx', ArrowRight: 'dx', ArrowUp: 'su', ArrowDown: 'giu', KeyJ: 'leggero', KeyK: 'forte', KeyL: 'speciale', KeyI: 'guardia', ShiftRight: 'guardia' };
-const PAD = { 0: 'salto', 2: 'leggero', 3: 'forte', 1: 'speciale', 4: 'guardia', 5: 'guardia', 6: 'guardia', 7: 'guardia', 12: 'su', 13: 'giu', 14: 'sx', 15: 'dx' };
+const SOLO = { ...TASTI[0], ArrowLeft: 'sx', ArrowRight: 'dx', ArrowUp: 'su', ArrowDown: 'giu', KeyJ: 'leggero', KeyK: 'forte', KeyL: 'speciale', KeyI: 'guardia', ShiftRight: 'guardia', KeyU: 'presa' };
+const PAD = { 0: 'salto', 2: 'leggero', 3: 'forte', 1: 'speciale', 4: 'guardia', 5: 'presa', 6: 'guardia', 7: 'guardia', 12: 'su', 13: 'giu', 14: 'sx', 15: 'dx' };
 export const LEGENDA = {
-  solo: [['Muoviti', 'W A S D o frecce'], ['Salto', 'Spazio'], ['Leggero', 'J (o F)'], ['Forte', 'K (o G): tieni premuto per caricare'], ['Speciale', 'L (o H)'], ['Guardia', 'I o Maiusc: con una direzione schivi']],
-  due: [['Giocatore 1', 'W A S D · Spazio salta · F leggero · G forte · H speciale · R guardia'], ['Giocatore 2', 'Frecce · Maiusc destro salta · K leggero · L forte · Ò speciale · O guardia (o tastierino 0 1 2 3 Invio)']],
-  pad: [['Joystick', 'A salta · X leggero · Y forte · B speciale · dorsali guardia']],
+  solo: [['Muoviti', 'W A S D o frecce'], ['Salto', 'Spazio'], ['Leggero', 'J (o F)'], ['Forte', 'K (o G): tieni premuto per caricare'], ['Speciale', 'L (o H)'], ['Guardia', 'I o Maiusc: con una direzione schivi'], ['Presa', 'U (o E, o guardia + leggero)']],
+  due: [['Giocatore 1', 'W A S D · Spazio salta · F leggero · G forte · H speciale · R guardia · E presa'], ['Giocatore 2', 'Frecce · Maiusc destro salta · K leggero · L forte · Ò speciale · O guardia · P presa (o tastierino 0 1 2 3 Invio +)']],
+  pad: [['Joystick', 'A salta · X leggero · Y forte · B speciale · dorsali guardia, quello in alto a destra presa']],
 };
 /** Tasti da mostrare a schermo: un gruppo per giocatore, coppie [tasto, azione]. */
 export const TASTI_VISTI = {
-  solo: [[['A D', 'Muoviti'], ['Spazio', 'Salta'], ['J', 'Leggero'], ['K', 'Forte'], ['L', 'Speciale'], ['I', 'Guardia']]],
-  due: [[['A D', 'Muoviti'], ['Spazio', 'Salta'], ['F', 'Leggero'], ['G', 'Forte'], ['H', 'Speciale'], ['R', 'Guardia']], [['← →', 'Muoviti'], ['Maiusc destro', 'Salta'], ['K', 'Leggero'], ['L', 'Forte'], ['Ò', 'Speciale'], ['O', 'Guardia']]],
+  solo: [[['A D', 'Muoviti'], ['Spazio', 'Salta'], ['J', 'Leggero'], ['K', 'Forte'], ['L', 'Speciale'], ['I', 'Guardia'], ['U', 'Presa']]],
+  due: [[['A D', 'Muoviti'], ['Spazio', 'Salta'], ['F', 'Leggero'], ['G', 'Forte'], ['H', 'Speciale'], ['R', 'Guardia'], ['E', 'Presa']], [['← →', 'Muoviti'], ['Maiusc destro', 'Salta'], ['K', 'Leggero'], ['L', 'Forte'], ['Ò', 'Speciale'], ['O', 'Guardia'], ['P', 'Presa']]],
 };
-const PULSANTI = [['guardia', 'Guardia', '守'], ['speciale', 'Speciale', '氣'], ['forte', 'Forte', '拳'], ['leggero', 'Leggero', '掌'], ['salto', 'Salto', '躍']];
+const PULSANTI = [['guardia', 'Guardia', '守'], ['speciale', 'Speciale', '氣'], ['forte', 'Forte', '拳'], ['leggero', 'Leggero', '掌'], ['salto', 'Salto', '躍'], ['presa', 'Presa', '擒']];
 
 export function creaComandi(radice, { pausa, conferma }) {
   let umani = 1, attivo = false;
@@ -35,7 +35,7 @@ export function creaComandi(radice, { pausa, conferma }) {
   // rilasciare un tasto vale anche a partita ferma, altrimenti resta incastrato
   window.addEventListener('keydown', tasto, true); window.addEventListener('keyup', tasto, true); window.addEventListener('blur', azzera);
 
-  // ---- tocco: levetta che nasce sotto il pollice, cinque pulsanti a destra
+  // ---- tocco: levetta che nasce sotto il pollice, sei pulsanti a destra
   const tocco = document.createElement('div'); tocco.className = 'sm-tocco'; tocco.hidden = true;
   tocco.innerHTML = `<div class="sm-leva"><i><b></b></i></div><div class="sm-tasti">${PULSANTI.map(([a, n, s]) => `<button type="button" class="sm-t-${a}" data-a="${a}" aria-label="${n}"><span lang="zh">${s}</span><small>${n}</small></button>`).join('')}</div>`;
   radice.append(tocco);
@@ -71,6 +71,7 @@ export function creaComandi(radice, { pausa, conferma }) {
         x: Math.max(-1, Math.min(1, (ha('dx') ? 1 : 0) - (ha('sx') ? 1 : 0) + z(as[0]) + (i ? 0 : z(leva.x)))), y: Math.max(-1, Math.min(1, (ha('su') ? 1 : 0) - (ha('giu') ? 1 : 0) - z(as[1]) + (i ? 0 : z(leva.y)))),
         salto: s.has('salto'), saltoTenuto: ha('salto'), leggero: s.has('leggero'), forte: s.has('forte'), forteTenuto: ha('forte'), speciale: s.has('speciale'), guardia: ha('guardia'),
       };
+      if (s.has('presa')) c.leggero = c.guardia = true; // la presa è guardia + leggero nello stesso istante
       s.clear(); return c;
     },
     libera() { window.removeEventListener('keydown', tasto, true); window.removeEventListener('keyup', tasto, true); window.removeEventListener('blur', azzera); tocco.remove(); },

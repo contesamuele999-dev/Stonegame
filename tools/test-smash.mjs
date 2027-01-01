@@ -1,6 +1,6 @@
 // Controlla le regole del picchiaduro (smash/regole.js) senza grafica. Uso: node tools/test-smash.mjs
 import assert from 'node:assert/strict';
-import { EFFETTI, MOSSE, PALCO, REG, SCHEDE, comandiIA, creaPartita, forzaVolo, passo } from '../smash/regole.js';
+import { COMANDI, EFFETTI, LEVE, MOSSE, PALCO, PRESA, REG, SCHEDE, SERIE, comandiIA, creaPartita, faiLeva, forzaVolo, passo } from '../smash/regole.js';
 import { codifica, creaDuello, decodifica } from '../smash/rete.js';
 
 const prove = [];
@@ -185,6 +185,56 @@ prova('ogni mossa finisce da sola e lascia liberi', () => {
     assert.equal(f.stato, 'libero', nome);
   }
 });
+prova('ogni comando cambia colpo: niente ripetizioni vicine, e si vedono tutti', () => {
+  for (const [com, lista] of [[{ leggero: true, x: 1 }, COMANDI.leggero.avanti], [{ leggero: true, y: 1 }, COMANDI.leggero.su], [{ leggero: true, y: -1 }, COMANDI.leggero.giu], [{ forte: true, x: 1 }, COMANDI.forte.fermo]]) {
+    const { p, f, gira } = campo('samuele', 'chen', 14); const usciti = [];
+    for (let k = 0; k < lista.length * 4; k++) { Object.assign(f, { x: 0, dir: 1, vx: 0 }); gira(1, com); gira(1); usciti.push(f.mossa); for (let n = 0; n < 200 && f.stato !== 'libero'; n++) gira(1); gira(8); }
+    assert.equal(new Set(usciti).size, lista.length, usciti.join());
+    usciti.forEach((m, k) => assert.ok(lista.includes(m) && m !== usciti[k - 1], usciti.join()));
+  }
+});
+prova('le sequenze mescolano pugni, gomiti, ginocchia e calci; il forte le chiude', () => {
+  const fatte = new Set(); let chiuse = 0;
+  for (let k = 0; k < SERIE.length * 2; k++) {
+    const { f, g, p, gira } = campo('samuele', 'chen', 1.2); p.seme = 100 + k * 77;
+    const nomi = gira(110, (i) => ({ leggero: i % 3 === 0 })).filter((e) => e.tipo === 'mossa' && e.i === 0).map((e) => e.nome);
+    const q = SERIE.find((l) => l.every((m, n) => m === nomi[n])); assert.ok(q, nomi.join()); fatte.add(SERIE.indexOf(q));
+    Object.assign(f, { stato: 'libero', x: -0.5, vx: 0, fermo: 0 }); Object.assign(g, { stato: 'libero', x: 9 }); gira(20);
+    const ev = gira(50, (i) => ({ leggero: i === 0, forte: i === 6 })); if (ev.some((e) => e.tipo === 'mossa' && e.nome.startsWith('chiudi'))) chiuse++;
+  }
+  assert.ok(fatte.size >= 5, `${fatte.size} sequenze viste`); assert.equal(chiuse, SERIE.length * 2);
+});
+const PRENDE = { guardia: true, leggero: true };
+/** Presa già chiusa: samuele tiene chen. */
+function preso() { const q = campo('samuele', 'chen', 0.9); q.gira(1, PRENDE, { guardia: true }); for (let i = 0; i < 20 && q.f.stato !== 'tiene'; i++) q.gira(1, {}, { guardia: true }); assert.equal(q.f.stato + q.g.stato, 'tienepreso'); return q; }
+prova('la presa batte la guardia; al momento giusto parte la leva, fuori tempo solo una spinta', () => {
+  for (const [dir, nome] of [[{ x: 1 }, 'levaCriniera'], [{ x: -1 }, 'levaSchiena'], [{ y: 1 }, 'levaSpalla'], [{ y: -1 }, 'levaFilo'], [{}, null]]) {
+    const { p, f, g, gira } = preso(), ev = gira(PRESA.da); ev.push(...gira(1, { ...dir, leggero: true }));
+    assert.ok(p.leva && (!nome || p.leva === nome), `${p.leva} ${nome}`); const m = MOSSE[p.leva], fine = gira(m.colpi[0].da + 1);
+    assert.equal(p.leva, ''); assert.equal(g.stato, 'colpito'); assert.ok(g.danno > 13 && g.danno < 26, `${m.nome} ${g.danno}`); assert.equal(fine.filter((e) => e.tipo === 'colpo').length, 1);
+    gira(300); assert.equal(f.stato, 'libero'); assert.equal(g.desto, 0);
+  }
+  for (const quando of [PRESA.da - 6, PRESA.a + 2]) { const { p, g, gira } = preso(); gira(quando); const ev = gira(1, { leggero: true }); assert.ok(!p.leva && ev.some((e) => e.tipo === 'mancata')); assert.ok(g.danno < 8); }
+  const { f, gira } = campo('samuele', 'chen', 4); gira(1, PRENDE); gira(12); assert.equal(f.mossa, 'presa'); gira(40); assert.equal(f.stato, 'libero');
+});
+prova('chi è preso si libera solo nel primo istante, e una volta sola', () => {
+  let q = preso(); q.gira(PRESA.scappa[0]); assert.ok(q.gira(1, {}, { leggero: true }).some((e) => e.tipo === 'sciolta')); q.gira(20); assert.equal(q.f.stato, 'libero'); assert.equal(q.g.danno, 0);
+  q.g.x = q.f.x + 0.9 * q.f.dir; const ev = q.gira(1, PRENDE); ev.push(...q.gira(12)); assert.notEqual(q.g.stato, 'preso', 'appena liberato non si riprende subito');
+  q = preso(); q.gira(1, {}, { leggero: true }); q.gira(8); q.gira(1, {}, { leggero: true }); assert.equal(q.g.stato, 'preso', 'pestare i tasti non serve');
+});
+prova('dopo una parata perfetta la leva parte subito', () => {
+  const { p, f, g, gira } = campo(); gira(20, una({ leggero: true, x: 1 }), (i) => ({ guardia: i >= 7 })); assert.ok(g.contro > 0);
+  for (let i = 0; i < 20 && !p.leva; i++) gira(1, {}, { speciale: i % 2 === 0 });
+  assert.ok(p.leva); assert.equal(p.levaA, 1); gira(120); assert.ok(f.danno > 13);
+});
+prova('leva sul bordo del ring e in quattro: nessuno resta bloccato', () => {
+  for (const lato of [1, -1]) for (const nome of LEVE) {
+    const p = creaPartita({ lottatori: ['samuele', 'chen', 'katya', 'elia'], seme: 3 }), [a, b, c] = p.lottatori; Object.assign(a, { x: lato * (PALCO.meta - 0.1), dir: lato }); c.x = a.x - lato * 0.6;
+    faiLeva(p, a, b, nome); const xc = c.x; for (let i = 0; i < 400; i++) { passo(p, [{}, {}, {}, {}]); for (const q of [a, b]) assert.ok(Number.isFinite(q.x + q.y)); if (p.leva) assert.equal(c.x, xc); }
+    assert.equal(p.leva, ''); assert.ok(['libero', 'fuori'].includes(a.stato), nome + a.stato); assert.ok(a.stato === 'libero' && Math.abs(a.x) <= PALCO.meta);
+  }
+});
+prova('un colpo debole non stacca da terra chi lo prende', () => { const { g, gira } = campo('samuele', 'chen', 1); gira(1, { leggero: true }); gira(60); assert.equal(g.y, 0); assert.equal(g.vy, 0); });
 const IDS = Object.keys(SCHEDE);
 prova('computer contro computer, da 2 a 4 lottatori: finisce sempre, senza blocchi né valori rotti', () => {
   let tempi = 0;

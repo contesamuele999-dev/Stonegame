@@ -5,7 +5,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
 const PERSONE = JSON.parse(readFileSync(new URL('./smash-persone.json', import.meta.url), 'utf8'));
-const DEST = new URL('../smash/modelli/', import.meta.url);
+// --leggeri: le stesse sculture con una maglia più larga, in smash/modelli/leggeri/, per i telefoni
+const LEGGERI = process.argv.includes('--leggeri'); if (LEGGERI) process.argv.splice(process.argv.indexOf('--leggeri'), 1);
+const DEST = new URL(LEGGERI ? '../smash/modelli/leggeri/' : '../smash/modelli/', import.meta.url);
 
 // ---------------------------------------------------------------- formule ---
 const { min, max, abs, hypot, sqrt, exp, sin, cos, atan2, floor, PI } = Math;
@@ -45,7 +47,8 @@ const curva = (pts) => (y) => {
 
 // ------------------------------------------------------------------ maglia ---
 /** Superficie dove f = 0, con il metodo "surface nets": quadrilateri regolari, niente scalini. */
-function maglia(f, lo, hi, s) {
+function maglia(f, lo, hi, s, [larga, gonfia] = s < 0.003 ? [1.35, 0.12] : [2, 0]) {
+  if (LEGGERI) { s *= larga; if (gonfia) { const g = f; f = (x, y, z) => g(x, y, z) - s * gonfia; } } // quel che e' sottile s'ispessisce un filo, altrimenti la maglia larga lo buca
   const n = [0, 1, 2].map((i) => Math.ceil((hi[i] - lo[i]) / s) + 1), [nx, ny, nz] = n;
   const v = new Float32Array(nx * ny * nz);
   for (let k = 0, q = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++, q++) v[q] = f(lo[0] + i * s, lo[1] + j * s, lo[2] + k * s);
@@ -245,7 +248,8 @@ function ciocche(p, m, t, corpo) {
   const st = p.capelli.taglio, c = { ...CIOCCHE[st] }, zona = zonaCapelli(m, st), { lungo = 0, riccio = st === 'ricci' ? 1 : 0, onda = 0 } = p.capelli, G = m.guancia;
   if (riccio) { c.L = max(c.L, lungo + 0.03); if (st === 'lungo') Object.assign(c, CIOCCHE.ricci, { L: lungo + 0.04 }); if (c.L > 0.1) { c.n = 360; c.R = 0.0085; c.passo = 0.036; c.w = 0.0052; } } else if (st === 'lungo') c.L = lungo + 0.09;
   if (onda) { c.R = 0.0065 * onda; c.passo = 0.075; c.punti = 22; c.n = 460; c.w = 0.0048; }
-  const f = (x, y, z) => t.f(x, y, z, false), pos = [], nor = [], idx = [], luce = [], C = [0, 0.03, -0.09], lati = 4;
+  if (LEGGERI) { c.n = Math.round(c.n * 0.5); c.w *= 1.45; c.punti = max(4, Math.round(c.punti * 0.6)); } // metà ciocche, più grosse
+  const f = (x, y, z) => t.f(x, y, z, false), pos = [], nor = [], idx = [], luce = [], C = [0, 0.03, -0.09], lati = LEGGERI ? 3 : 4;
   const grad = (F, q) => { const e = 0.001, g = [F(q[0] + e, q[1], q[2]) - F(q[0] - e, q[1], q[2]), F(q[0], q[1] + e, q[2]) - F(q[0], q[1] - e, q[2]), F(q[0], q[1], q[2] + e) - F(q[0], q[1], q[2] - e)], l = hypot(...g) || 1; return g.map((v) => v / l); };
   const norma = (v) => { const l = hypot(...v) || 1; return v.map((q) => q / l); }, croce = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   for (let i = 0; i < c.n; i++) {
@@ -253,7 +257,7 @@ function ciocche(p, m, t, corpo) {
     let q = C.map((v, k) => v + D[k] * 0.2); for (let k = 0; k < 40; k++) { const d = f(...q); if (d < 0.0004) break; q = q.map((v, j) => v - D[j] * d * 0.9); }
     const z0 = zona(...q); if (z0 < 0.002) continue;
     const n0 = grad(f, q), bordo = ss(0.002, 0.03, z0), L = c.L * (st === 'corto' ? (0.55 + 0.45 * bordo) * (0.4 + 0.85 * ss(0.03, 0.09, q[1])) : (0.8 + 0.35 * c2) * (riccio ? mix(1, 0.5, ss(0.55, 0.95, n0[1])) : 1)) * (p.capelli.volume ?? 1);
-    let N = c.R ? max(6, Math.round((L / c.passo) * 6.5)) : c.punti, h = L / N, lato = q[0] >= 0 ? 1 : -1;
+    let N = c.R ? max(6, Math.round((L / c.passo) * (LEGGERI ? 5 : 6.5))) : c.punti, h = L / N, lato = q[0] >= 0 ? 1 : -1;
     // pettine: direzione voluta, stesa sulla pelle e appena sollevata
     const alto = ss(0.035, 0.085, q[1]), pet = st === 'corto' ? [mix(0, 0.45, alto) + (c1 - 0.5) * 0.5, mix(-1, 0.25, alto), mix(-0.45, 0.8, alto) + (c2 - 0.5) * 0.4] : riccio && n0[1] > 0.8 ? [q[0] * 30 + (c1 - 0.5) * 0.9, 0, (q[2] + 0.085) * 30 + (c3 - 0.5) * 0.9] : riccio ? [lato * 0.7 * ss(0.012, 0.06, abs(q[0])) + (c1 - 0.5) * 1.4, -0.2 + (c2 - 0.5) * 1.2, -0.15 + (c3 - 0.5) * 1.4] : [lato, 0, -0.45 + (c1 - 0.5) * 0.3];
     const su = pet[0] * n0[0] + pet[1] * n0[1] + pet[2] * n0[2], alza = st === 'corto' ? 0.1 + 0.42 * alto : riccio ? mix(0.5, 0.12, ss(0.5, 0.9, n0[1])) : 0.12;
@@ -437,7 +441,7 @@ function abiti(p, g, occhi) {
     let d = busto(x, y, z, 0.0135) - 0.004 * piega(x * 11, y * 3, z * 9) - 0.003 * exp(-(((y - 1.03) / 0.07) ** 2)) * piega(y * 15, x * 4, 2);
     d = max(d, -busto(x, y, z, -0.006)); // solo un guscio
     const X = abs(x);
-    d = smax(d, X - (0.163 * c.spalle - 0.02 * exp(-(((y - 1.3 * H) / 0.07) ** 2))), 0.012); // giromanica
+    d = smax(d, X - (0.163 * c.spalle - 0.02 * exp(-(((y - 1.3 * H) / 0.07) ** 2)) + 0.12 * ss(1.25 * H, 1.16 * H, y)), 0.012); // giromanica: sotto l'ascella il fianco è chiuso
     d = smax(d, 0.835 * H - y, 0.006);
     if (z > 0) d = smax(d, 0.012 + 0.052 * ss(1.2 * H, 1.45 * H, y) - X, 0.006); // aperto davanti a V
     return smax(d, y - 1.455 * H, 0.01);
@@ -497,7 +501,8 @@ function abiti(p, g, occhi) {
   } : null;
   // colletto della camicia che spunta sotto la giacca
   const sotto = p.abito.sotto ? (x, y, z) => { const Y = y / H, cy = cl(Y, 1.4, 1.5), q = hypot(x, z - CZ(cy)) - 0.0655 * max(1, c.collo) - max(0, 1.455 - cy) * 0.5; const d = hypot(max(abs(q) - 0.003, 0), max(abs(Y - 1.45) - 0.048, 0) * H) - 0.002; return z > 0 ? smax(d, max(0, Y - 1.45) * 0.42 - abs(x), 0.003) : d; } : null;
-  return { giacca, collo: gi ? null : collo, cintura, sotto, gilet: gilet ? giletF : null, pantaloni, scarpa, bordi: gilet ? null : bordi, corpo, orlo, lungo, fineManica };
+  const sottoGilet = (x, y, z) => giacca(x, y, z) + 0.016 * ss(1.27 * H, 1.17 * H, y) * ss(0.055, 0.095, abs(x)) * ss(0.045, 0.025, busto(x, y, z)); // dove il gilet la copre la giacca rientra: nelle torsioni non lo buca
+  return { giacca: gilet ? sottoGilet : giacca, collo: gi ? null : collo, cintura, sotto, gilet: gilet ? giletF : null, pantaloni, scarpa, bordi: gilet ? null : bordi, corpo, orlo, lungo, fineManica };
 }
 
 // ----------------------------------------------------------------- salvare ---
@@ -639,14 +644,15 @@ for (const id of scelti) {
   const pulisci = (w) => { const m = new Map(); for (const [i, v] of w) m.set(i, (m.get(i) ?? 0) + v); const l = [...m].filter((q) => q[1] > 0.004).sort((a, b) => b[1] - a[1]).slice(0, 4), s = l.reduce((a, q) => a + q[1], 0); return l.map(([i, v]) => [i, v / s]); };
   const osso = (n) => OSSA.indexOf(n);
   /** Giacca: sotto la vita segue falda e cosce, in fondo alle maniche l'orlo che oscilla. */
-  const pesiGiacca = (x, y, z) => {
-    let w = pesiBusto(x, y, z);
+  const pesiGiacca = (x, y, z, base = pesiBusto) => {
+    let w = base(x, y, z);
     const t1 = A.lungo(x, y), giu = ss(1.0, 0.86, y) * (1 - ss(0.02, 0.2, t1) * ss(0.2, 0.3, abs(x)));
     if (giu > 0) { const a = ss(-0.05, 0.05, z), co = ss(0.0, 0.1, abs(x)) * 0.42; w = w.map(([i, v]) => [i, v * (1 - giu)]); w.push([osso('faldaA'), giu * a * (1 - co)], [osso('faldaD'), giu * (1 - a) * (1 - co)], [osso(x > 0 ? 'cosciaL' : 'cosciaR'), giu * co]); }
     const om = ss(0.72, 1, t1) * ss(0.3, 0.36, abs(x)) * 0.75;
     if (om > 0) { w = w.map(([i, v]) => [i, v * (1 - om)]); w.push([osso(x > 0 ? 'manicaL' : 'manicaR'), om]); }
     return pulisci(w);
   };
+  const pesiTronco = pesatore(g, ['bacino', 'vita', 'petto', 'spallaL', 'spallaR'], 6), pesiGilet = (x, y, z) => pesiGiacca(x, y, z, pesiTronco); // senza maniche: il braccio non se lo tira dietro
   const pesiTesta = (x, y) => { const a = ss(g.testa[1] - 0.045, g.testa[1] + 0.035, y), b = ss(g.collo[1] - 0.05, g.collo[1] + 0.01, y); return pulisci([[osso('testa'), a], [osso('collo'), (1 - a) * b], [osso('petto'), (1 - a) * (1 - b)]]); };
   const R = 0.46 + g.manoL[0] - 0.4, H = p.corpo.alto;
   const passo = p.fine ? 1 : 1.17; // i primi otto sono i lottatori della vetrina, gli altri pesano un po' meno
@@ -659,15 +665,15 @@ for (const id of scelti) {
     F.cappello && { nome: 'cappello', m: maglia(F.cappello, [-0.17, E[1] - 0.25, E[2] - 0.3], [0.17, E[1] + 0.18, E[2] + 0.06], 0.0058), pesi: (x, y) => { const a = ss(E[1] - 0.2, E[1] - 0.09, y); return pulisci([[osso('testa'), a], [osso('petto'), 1 - a]]); }, extra: (x, y, z, ...n) => [ombra(x, y, z, ...n), 0, 0, 0] },
     p.corona && { nome: 'corona', m: maglia(inTesta(corona(mv)), [-0.12, E[1] + 0.02, E[2] - 0.23], [0.12, E[1] + 0.085, E[2] + 0.05], 0.0026), pesi: () => [[osso('testa'), 1]], extra: () => [1, 0, 0, 0] },
     !sciolti && F.capelli && { nome: 'capelli', m: maglia((x, y, z) => max(F.capelli(x, y, z), -F.testa(x, y, z) - 0.004), [-0.112, E[1] - (taglio === 'coda' ? 0.3 : 0.14), E[2] - 0.252], [0.112, E[1] + 0.17, E[2] + 0.034], 0.0036 * passo), pesi: (x, y) => { const a = ss(E[1] - 0.28, E[1] - 0.09, y); return pulisci([[osso('testa'), a], [osso('petto'), 1 - a]]); }, extra: (x, y, z, ...n) => [ombra(x, y, z, ...n), y < E[1] - 0.05 && z < E[2] - 0.15 ? 1 : cl(zona(x, y - E[1], z - E[2]) / 0.03 + (taglio === 'basso' && z < E[2] - 0.195 ? 1 : 0)), 0, 0] },
-    { nome: 'giacca', m: maglia(F.giacca, [-R - 0.12, 0.72, -0.26], [R + 0.12, 1.62, 0.27], 0.0092 * passo), pesi: pesiGiacca, extra: (x, y, z, ...n) => [ombra(x, y, z, ...n), A.lungo(x, y) > A.fineManica - 0.09 && abs(x) > 0.3 ? 1 : 0, 0, 0] },
-    F.collo && { nome: 'collo', m: maglia(F.collo, [-0.13, 1.34, -0.15], [0.13, 1.66, 0.12], 0.005 * passo), pesi: (x, y) => pulisci([[osso('petto'), 1 - ss(1.46 * H, 1.52 * H, y) * 0.35], [osso('collo'), ss(1.46 * H, 1.52 * H, y) * 0.35]]), extra: (x, y, z, ...n) => [ombra(x, y, z, ...n), 0, 0, 0] },
-    { nome: 'pantaloni', m: maglia(F.pantaloni, [-0.28, 0.03, -0.2], [0.28, 1.12, 0.22], 0.0098 * passo), pesi: (x, y, z) => pulisci(pesiGambe(x, y, z).filter(([i]) => i === 0 || (x > 0 ? OSSA[i].endsWith('L') : OSSA[i].endsWith('R')) || abs(x) < 0.025)), extra: (x, y, z, ...n) => [ombra(x, y, z, ...n), 0, 0, 0] },
+    { nome: 'giacca', m: maglia(F.giacca, [-R - 0.12, 0.72, -0.26], [R + 0.12, 1.62, 0.27], 0.0092 * passo, [1.35, 0.25]), pesi: pesiGiacca, extra: (x, y, z, ...n) => [ombra(x, y, z, ...n), A.lungo(x, y) > A.fineManica - 0.09 && abs(x) > 0.3 ? 1 : 0, 0, 0] },
+    F.collo && { nome: 'collo', m: maglia(F.collo, [-0.13, 1.34, -0.15], [0.13, 1.66, 0.12], 0.005 * passo, [1.35, 0.12]), pesi: (x, y) => pulisci([[osso('petto'), 1 - ss(1.46 * H, 1.52 * H, y) * 0.35], [osso('collo'), ss(1.46 * H, 1.52 * H, y) * 0.35]]), extra: (x, y, z, ...n) => [ombra(x, y, z, ...n), 0, 0, 0] },
+    { nome: 'pantaloni', m: maglia(F.pantaloni, [-0.28, 0.03, -0.2], [0.28, 1.12, 0.22], 0.0098 * passo, [1.35, 0.25]), pesi: (x, y, z) => pulisci(pesiGambe(x, y, z).filter(([i]) => i === 0 || (x > 0 ? OSSA[i].endsWith('L') : OSSA[i].endsWith('R')) || abs(x) < 0.025)), extra: (x, y, z, ...n) => [ombra(x, y, z, ...n), 0, 0, 0] },
     { nome: 'scarpe', m: maglia(F.scarpe, [-0.19, -0.012, -0.12], [0.19, 0.16, 0.21], 0.0062 * passo), pesi: (x) => [[osso(x > 0 ? 'piedeL' : 'piedeR'), 1]], extra: (x, y, z, ...n) => [ombra(x, y, z, ...n), ss(0.021, 0.018, y), 0, 0] },
   ];
-  if (F.sotto) pezzi.push({ nome: 'sotto', m: maglia(F.sotto, [-0.13, 1.28, -0.14], [0.13, 1.62, 0.12], 0.0048 * passo), pesi: () => [[osso('petto'), 1]], extra: (x, y, z, ...n) => [ombra(x, y, z, ...n), 0, 0, 0] });
-  if (F.cintura) pezzi.push({ nome: 'cintura', m: maglia(F.cintura, [-0.28, 0.6, -0.24], [0.28, 1.14, 0.27], 0.0066 * passo), pesi: (x, y, z) => (y < 0.93 * H ? pulisci([[osso('faldaA'), ss(0.93 * H, 0.86 * H, y)], [osso('bacino'), 1 - ss(0.93 * H, 0.86 * H, y)]]) : pesiBusto(x, y, z)), extra: (x, y, z, ...n) => [ombra(x, y, z, ...n), 0, 0, 0] });
+  if (F.sotto) pezzi.push({ nome: 'sotto', m: maglia(F.sotto, [-0.13, 1.28, -0.14], [0.13, 1.62, 0.12], 0.0048 * passo, [1.35, 0.12]), pesi: () => [[osso('petto'), 1]], extra: (x, y, z, ...n) => [ombra(x, y, z, ...n), 0, 0, 0] });
+  if (F.cintura) pezzi.push({ nome: 'cintura', m: maglia(F.cintura, [-0.28, 0.6, -0.24], [0.28, 1.14, 0.27], 0.0066 * passo, [1.35, 0.12]), pesi: (x, y, z) => (y < 0.93 * H ? pulisci([[osso('faldaA'), ss(0.93 * H, 0.86 * H, y)], [osso('bacino'), 1 - ss(0.93 * H, 0.86 * H, y)]]) : pesiBusto(x, y, z)), extra: (x, y, z, ...n) => [ombra(x, y, z, ...n), 0, 0, 0] });
   if (oc) for (const n of ['montatura', 'lenti']) pezzi.push({ nome: n, m: maglia(inTesta(oc[n]), [-0.09, E[1] - 0.03, E[2] - 0.1], [0.09, E[1] + 0.024, E[2] + 0.028], n === 'lenti' ? 0.002 : 0.00165), pesi: () => [[osso('testa'), 1]], extra: () => [1, 0, 0, 0] });
-  if (F.gilet) pezzi.push({ nome: 'gilet', m: maglia(F.gilet, [-0.26, 0.78, -0.22], [0.26, 1.5, 0.24], 0.0062), pesi: pesiGiacca, extra: (x, y, z, ...n) => { const X = abs(x), ap = 0.012 + 0.052 * ss(1.2 * H, 1.45 * H, y); return [ombra(x, y, z, ...n), z > 0 ? ss(0.016, 0.012, X - ap) : 0, 0, 0]; } });
-  if (F.bordi) pezzi.push({ nome: 'bordi', m: maglia(F.bordi, p.abito.tipo === 'kimono' ? [-0.16, 0.84, -0.1] : [-0.075 - (p.abito.tipo === 'giubbotto' ? 0.12 : 0), 0.74, 0], p.abito.tipo === 'kimono' ? [0.16, 1.6, 0.26] : [0.075 + (p.abito.tipo === 'giubbotto' ? 0.12 : 0), 1.6, 0.26], p.abito.tipo === 'kimono' ? 0.0046 * passo : 0.0036 * passo), pesi: pesiGiacca, extra: (x, y, z, ...n) => [ombra(x, y, z, ...n), 0, 0, 0] });
+  if (F.gilet) pezzi.push({ nome: 'gilet', m: maglia(F.gilet, [-0.26, 0.78, -0.22], [0.26, 1.5, 0.24], 0.0062, [1.7, 0.2]), pesi: pesiGilet, extra: (x, y, z, ...n) => { const X = abs(x), ap = 0.012 + 0.052 * ss(1.2 * H, 1.45 * H, y); return [ombra(x, y, z, ...n), z > 0 ? ss(0.016, 0.012, X - ap) : 0, 0, 0]; } });
+  if (F.bordi) pezzi.push({ nome: 'bordi', m: maglia(F.bordi, p.abito.tipo === 'kimono' ? [-0.16, 0.84, -0.1] : [-0.075 - (p.abito.tipo === 'giubbotto' ? 0.12 : 0), 0.74, 0], p.abito.tipo === 'kimono' ? [0.16, 1.6, 0.26] : [0.075 + (p.abito.tipo === 'giubbotto' ? 0.12 : 0), 1.6, 0.26], p.abito.tipo === 'kimono' ? 0.0046 * passo : 0.0036 * passo, [1.7, 0.15]), pesi: pesiGiacca, extra: (x, y, z, ...n) => [ombra(x, y, z, ...n), 0, 0, 0] });
   impacchetta(id, { id, ossa: OSSA.map((n, i) => ({ n, p: PADRE[i], a: g[n].map((v) => +v.toFixed(5)) })), occhi: E, volto: mv, capelli: p.capelli, pelle: p.pelle, abito: p.abito, occhiali: p.occhiali, corpo: p.corpo, barba: p.barba, cappello: p.cappello, corona: p.corona, guantoni: p.guantoni, metallo: p.metallo }, pezzi.filter(Boolean));
 }

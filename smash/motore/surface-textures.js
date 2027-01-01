@@ -1,13 +1,14 @@
 import * as THREE from '../../vendor/three180.js';
 import { FullScreenQuad } from '../../vendor/three180.js';
 import { NOISE, shared } from './arena-shaders.js';
+import { LEGGERO } from './quality.js';
 
 // Materiali PBR procedurali. Le texture vengono "cotte" sulla GPU una volta per
 // tipo/palette (altezza -> albedo, normal+altezza, AO/roughness/metal/glow) e poi
 // proiettate in triplanare nello spazio mondo: densita' uniforme su qualunque
 // geometria, niente UV stirate, niente file da scaricare.
 
-const SIZE = 1024;
+const SIZE = LEGGERO ? 512 : 1024;
 
 const TILE_NOISE = /* glsl */ `
 float hh(vec2 p){vec3 q=fract(vec3(p.xyx+uSeed)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -140,7 +141,7 @@ let baker = null;
 /** Da chiamare una volta con il renderer prima di creare materiali. */
 export function initSurfaceBaker(renderer) {
   if (baker?.renderer === renderer) return;
-  baker = { renderer, quad: new FullScreenQuad(null), cache: new Map(), anisotropy: Math.min(16, renderer.capabilities.getMaxAnisotropy()) };
+  baker = { renderer, quad: new FullScreenQuad(null), cache: new Map(), anisotropy: Math.min(LEGGERO ? 2 : 16, renderer.capabilities.getMaxAnisotropy()) };
 }
 
 function target(type) {
@@ -293,7 +294,7 @@ export function surfaceMaterial(kind, colors, o = {}) {
     color: 0xffffff, roughness: o.roughness ?? 1, metalness: o.metalness ?? 1,
     envMapIntensity: o.env ?? 1, transparent: o.transparent ?? false, side: o.side ?? THREE.FrontSide,
   });
-  if (o.parallax) material.defines.PARALLAX = 1;
+  if (o.parallax && !LEGGERO) material.defines.PARALLAX = 1;
   if (o.cover) material.defines.COVER = 1;
   if (o.upright) material.defines.UPRIGHT = 1; // fibre verticali sulle facce laterali
   if (o.puddles) material.defines.PUDDLES = 1;

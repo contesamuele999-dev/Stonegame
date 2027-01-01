@@ -1,6 +1,7 @@
 // Pezzi di scenografia usati da più arene.
 import * as THREE from '../../vendor/three180.js';
 import { NOISE, shared } from '../motore/arena-shaders.js';
+import { LEGGERO } from '../motore/quality.js';
 
 export const PENNELLO = '"Kaiti SC","KaiTi","STKaiti","Noto Serif CJK SC",serif';
 export const colore = (h, o = {}) => new THREE.MeshStandardMaterial({ color: h, roughness: 0.6, ...o });
@@ -13,7 +14,7 @@ export function tela(w, h, disegna) {
 
 /** Tetto a padiglione cinese: falde concave, gronda che si alza negli angoli, coppi in rilievo. */
 export function tetto(largo, fondo, alto, { colmo = 0.5, spicco = 0.9, coppi = 0.42 } = {}) {
-  const pos = [], idx = [], NU = Math.max(12, Math.round((largo * 2 + fondo * 2) / coppi) * 6), NV = 12;
+  const pos = [], idx = [], NU = Math.max(12, Math.round((largo * 2 + fondo * 2) / coppi) * (LEGGERO ? 4 : 6)), NV = LEGGERO ? 6 : 12;
   const p = (u, v) => { // u gira attorno, v dalla gronda al colmo
     const P = 2 * (largo + fondo); let s = ((u % 1) + 1) % 1 * P, x, z, k, giro = s;
     if (s < largo) { x = s - largo / 2; z = fondo / 2; k = Math.abs(x) / (largo / 2); } else if ((s -= largo) < fondo) { x = largo / 2; z = fondo / 2 - s; k = Math.abs(z) / (fondo / 2); } else if ((s -= fondo) < largo) { x = largo / 2 - s; z = -fondo / 2; k = Math.abs(x) / (largo / 2); } else { s -= largo; x = -largo / 2; z = s - fondo / 2; k = Math.abs(z) / (fondo / 2); }

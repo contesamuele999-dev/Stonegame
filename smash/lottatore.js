@@ -3,11 +3,12 @@
 //
 // Spazio del personaggio: +Z avanti, +Y in alto, +X la sua sinistra. Origine tra i piedi.
 import * as THREE from '../vendor/three180.js';
+import { LEGGERO } from './motore/quality.js';
 
 const { sin, cos, max, min, abs, PI } = Math;
 const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
 const limita = (v, a, b) => max(a, min(b, v));
-const BASE = new URL('./modelli/', import.meta.url);
+const VOLTI = new URL('./modelli/', import.meta.url), BASE = LEGGERO ? new URL('leggeri/', VOLTI) : VOLTI; // stesse sculture, un quarto dei triangoli
 
 /** Luce di taglio e di riempimento: le imposta la scenografia, le usano tutti i materiali dei lottatori. */
 export const luceLottatori = {
@@ -44,12 +45,12 @@ const RUMORE = /* glsl */ `
   float ns(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
     return mix(mix(mix(h31s(i),h31s(i+vec3(1,0,0)),f.x),mix(h31s(i+vec3(0,1,0)),h31s(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31s(i+vec3(0,0,1)),h31s(i+vec3(1,0,1)),f.x),mix(h31s(i+vec3(0,1,1)),h31s(i+vec3(1,1,1)),f.x),f.y),f.z);}
   // increspa la normale a partire da un'altezza, senza bisogno di coordinate UV
-  vec3 rilievo(vec3 n,float h,float forza){vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);vec3 r1=cross(dy,n),r2=cross(n,dx);float d=dot(dx,r1);
+  vec3 rilievo(vec3 n,float h,float forza){${LEGGERO ? 'return n;' : ''}vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);vec3 r1=cross(dy,n),r2=cross(n,dx);float d=dot(dx,r1);
     vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2);return normalize(abs(d)*n-forza*g);}`;
 
 /** Materiale di base dei lottatori: ombra scolpita nei vertici, luce di taglio, lampo quando prendono un colpo. */
 function materiale(stato, parametri, { uniformi = {}, colore = '', rilievo = '', pelle = false, chiave }) {
-  const m = new THREE.MeshPhysicalMaterial({ metalness: 0, ...parametri });
+  const m = new THREE.MeshPhysicalMaterial({ metalness: 0, ...parametri, ...(LEGGERO ? { sheen: 0, clearcoat: 0 } : {}) }); // sul telefono niente velo di seta e niente micro-rilievo: a quella misura non si vedono
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, luceLottatori, stato, uniformi);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aExtra;varying vec4 vEx;varying vec3 vP,vN0;')
@@ -159,9 +160,9 @@ const ARNESI = {
 let maniPronte;
 /** `abito` cambia i colori dei vestiti: serve alle carte che non hanno un volto loro. */
 export async function caricaLottatore(id, abito) {
-  const [{ info, pezzi }, mani, foto] = await Promise.all([apri(`${id}.bin`), (maniPronte ??= apri('mani.bin').catch((e) => { maniPronte = null; throw e; })), new THREE.TextureLoader().loadAsync(new URL(`${id}-volto.webp`, BASE).href)]);
+  const [{ info, pezzi }, mani, foto] = await Promise.all([apri(`${id}.bin`), (maniPronte ??= apri('mani.bin').catch((e) => { maniPronte = null; throw e; })), new THREE.TextureLoader().loadAsync(new URL(`${id}-volto.webp`, VOLTI).href)]);
   if (abito) Object.assign(info.abito, abito);
-  foto.colorSpace = THREE.SRGBColorSpace; foto.anisotropy = 8;
+  foto.colorSpace = THREE.SRGBColorSpace; foto.anisotropy = LEGGERO ? 2 : 8;
   const stato = { uLampo: { value: new THREE.Color(1, 1, 1) }, uAcceso: { value: 0 }, uMuta: { value: new THREE.Color() }, uMutaK: { value: new THREE.Vector4() }, uMutaY: { value: new THREE.Vector2(-1, 9) } }; // uMuta: la materia di cui diventa il corpo, vedi temi.js
   const M = materiali(info, foto, stato), gruppo = new THREE.Group(), corpo = new THREE.Group();
   gruppo.add(corpo);

@@ -5,7 +5,7 @@
 // avanti e il petto aperto a destra, cioè verso chi guarda; quando si gira, la posa si specchia.
 // Mani: posizione rispetto al petto (spalla a y 0,19, braccio lungo 0,55) ma sugli assi del personaggio.
 // Angoli in gradi [giro, avanti, lato]: giro + verso sinistra, avanti + in avanti, lato - verso sinistra.
-import { MOSSE, radice } from './regole.js';
+import { LEVE, MOSSE, radice } from './regole.js';
 
 const { sin, cos, PI, min, max, abs } = Math;
 const N = 60;
@@ -156,6 +156,82 @@ Object.assign(M, {
   mutandone: [[13, p({ ...SALUTOgambe(), b: [0.2, 0.84, 0], bR: [-20, 8, -22], pR: [-20, 10, -30], tR: [-14, 0, -14], L: [0.22, -0.3, 0.2], Ld: [0, -1, 0], R: [-0.3, -0.24, 0.16], Rd: [0, -1, 0], pL: [0.16, 0.088, 0.02], pR_: [-0.5, 0.6, 0.3], pRr: [0, -30, 25], pRk: [-0.8, 0.5, 0.7] })], [18, p({ ...SALUTOgambe(), b: [0.2, 0.86, 0], bR: [-20, 8, -24], pR: [-20, 10, -32], tR: [-14, 0, -14], L: [0.22, -0.3, 0.2], Ld: [0, -1, 0], R: [-0.3, -0.24, 0.16], Rd: [0, -1, 0], pL: [0.16, 0.088, 0.02], pR_: [-0.52, 0.7, 0.32], pRr: [0, -30, 25], pRk: [-0.8, 0.6, 0.7] })], [22, p({ b: [0, 0.5, 0], bR: [-20, 14, 0], pR: [-22, 20, 0], tR: [-14, 0, 0], L: [0.3, -0.34, 0.22], Ld: [0, -1, 0.2], Lg: [0.9, 0, -0.4], Lp: [-1, 0, 0], R: [-0.32, -0.34, 0.2], Rd: [0, -1, 0.2], Rg: [-0.9, 0, -0.4], Rp: [1, 0, 0], pL: [0.32, 0.088, 0.06], pLr: [34, 0, 0], pLk: [0.9, 0, 1], pR_: [-0.34, 0.088, 0.02], pRr: [-46, 0, 0], pRk: [-0.9, 0, 1] }), 'c'], [40, p({ b: [0, 0.52, 0], bR: [-20, 12, 0], pR: [-22, 16, 0], tR: [-14, -2, 0], L: [0.3, -0.34, 0.22], Ld: [0, -1, 0.2], Lg: [0.9, 0, -0.4], Lp: [-1, 0, 0], R: [-0.32, -0.34, 0.2], Rd: [0, -1, 0.2], Rg: [-0.9, 0, -0.4], Rp: [1, 0, 0], pL: [0.32, 0.088, 0.06], pLr: [34, 0, 0], pLk: [0.9, 0, 1], pR_: [-0.34, 0.088, 0.02], pRr: [-46, 0, 0], pRk: [-0.9, 0, 1] })], [54, G]],
 });
 function SALUTOgambe() { return { pL: [0.19, 0.088, 0.06], pLr: [14, 0, 0], pLk: [0.4, 0, 1], pR_: [-0.19, 0.088, -0.06], pRr: [-44, 0, 0], pRk: [-0.6, 0, 1] }; }
+/** La stessa figura più svelta o più lenta: il colpo passa dal fotogramma `da` al fotogramma `a`. */
+const ritmo = (chiavi, da, a) => chiavi.map(([t, ...resto]) => [(t * a) / da, ...resto]);
+const SU_UNA = { pL: [0.06, 0.088, -0.02], pLr: [26, 0, 0], pLk: [0.3, 0, 1] }, GUARDIA_L = { L: [0.1, 0.17, 0.2], ...PUGNO_L, Lp: [-1, 0, 0], Ld: [0, 0.8, 0.3] };
+/** Un colpo in tre tempi: si carica, arriva al fotogramma `a`, resta lì un istante e torna in guardia. */
+const colpo = (a, dura, carica, arrivo, segue = {}, q = 0.45) => { const c = p(carica), v = p(arrivo); return [[a * q, c], [a, v, a > 8 ? 'c' : 'e'], [a + (dura - a) * 0.35, crea(v, segue)], [dura, G]]; };
+const F = { // carica, arrivo e seguito delle figure nuove
+  gancio: [{ ...DIETRO, b: [-0.02, 0.72, -0.12], bR: [-50, 4, 0], pR: [-72, 4, 6], tR: [-16, 2, 0], R: [-0.44, 0.14, 0.06], Rg: [-1, 0.1, -0.5], Rc: 1, Rp: [0, -1, 0], ...GUARDIA_L }, { ...ARCO, b: [0, 0.72, 0.1], bR: [20, 6, 0], pR: [50, 8, -6], tR: [-10, 2, 0], R: [0.1, 0.24, 0.46], Rg: [-1, 0.3, 0], Rc: 1, Rp: [0, -1, 0], Rd: [1, 0, 0.3], ...GUARDIA_L, pRr: [-26, 24, 0], pR_: [-0.12, 0.14, -0.4] }, { pR: [74, 8, -8], bR: [30, 6, 0], R: [0.24, 0.2, 0.34] }],
+  montante: [{ b: [-0.02, 0.58, -0.04], bR: [-44, 14, 0], pR: [-58, 24, 8], tR: [-16, 2, 0], R: [-0.16, -0.32, 0.12], Rg: [-0.4, -0.1, -1], Rc: 1, Rp: [0, 1, 0], ...GUARDIA_L }, { b: [0, 0.9, 0.08], bR: [12, -6, 0], pR: [40, -10, -6], tR: [-12, -12, 0], R: [0, 0.4, 0.42], Rg: [-0.4, -1, 0.2], Rc: 1, Rp: [0, 0, -1], Rd: [0, 1.4, 0.1], L: [0.18, -0.12, 0.12], Lc: 1, Lp: [0, 1, 0], pR_: [-0.12, 0.13, -0.24], pRr: [-26, 36, 0] }, { b: [0, 0.93, 0.08], R: [-0.02, 0.55, 0.3] }],
+  martello: [{ ...DIETRO, b: [-0.03, 0.8, -0.14], bR: [-46, -4, 0], pR: [-64, -10, 0], tR: [-16, 0, 0], R: [-0.24, 0.5, -0.1], Rg: [-0.8, 0.3, -0.5], Rc: 1, Rp: [0, 0, 1], L: [0.02, 0.2, 0.44], Lp: [0, -1, 0.2] }, { ...ARCO, b: [0, 0.64, 0.15], bR: [20, 14, 0], pR: [48, 26, -10], tR: [-12, -8, 0], R: [0.03, 0.16, 0.6], Rg: [-0.9, 0.6, 0], Rc: 1, Rp: [0, -1, -0.2], Rd: [0.2, -0.8, 1], L: [0.2, 0.02, 0.06], Lc: 1, pR_: [-0.12, 0.16, -0.46], pRr: [-26, 28, 0] }, { pR: [58, 32, -12], R: [0.06, -0.02, 0.56] }],
+  ginocchio: [{ ...DIETRO, b: [0, 0.74, -0.08], bR: [-26, 4, 0], pR: [-26, 4, 0], L: [0.13, 0.28, 0.46], R: [-0.13, 0.28, 0.44], Lp: [-1, 0, 0], Rp: [1, 0, 0], pR_: [-0.12, 0.14, -0.2], pRr: [-20, 40, 0] }, { ...SU_UNA, b: [0.03, 0.93, 0.12], bR: [14, -14, 0], pR: [8, 8, 0], tR: [-8, 4, 0], L: [0.13, -0.06, 0.34], R: [-0.13, -0.08, 0.32], Lc: 1, Rc: 1, Lp: [-1, 0, 0], Rp: [1, 0, 0], pR_: [-0.05, 0.66, 0.24], pRr: [0, 55, 0], pRk: [-0.05, 0.5, 1] }, { b: [0.03, 0.94, 0.14] }],
+  frontale: [{ ...SU_UNA, b: [0.03, 0.86, -0.04], bR: [0, 0, 0], pR: [-10, 8, 0], L: [0.14, 0.14, 0.3], Lc: 1, R: [-0.16, 0.08, 0.24], Rc: 1, pR_: [-0.08, 0.72, 0.22], pRr: [0, 15, 0], pRk: [-0.1, 0.5, 1] }, { ...SU_UNA, b: [0.03, 0.92, 0.04], bR: [18, -18, 0], pR: [14, -14, 0], tR: [-10, 12, 0], L: [0.26, 0.04, 0.22], Lc: 1, R: [-0.3, -0.08, 0.1], Rc: 1, pR_: [-0.03, 1.12, 0.88], pRr: [0, -14, 0], pRk: [0, 1, 0.3] }, { pR_: [-0.03, 1.1, 0.86] }],
+  basso: [{ ...SU_UNA, b: [0.03, 0.84, -0.05], bR: [-20, 4, 0], pR: [-26, 6, 0], ...GUARDIA_L, R: [-0.14, 0.12, 0.2], Rc: 1, pR_: [-0.14, 0.26, -0.2], pRr: [0, 40, 0] }, { ...SU_UNA, b: [0.04, 0.84, -0.04], bR: [24, -4, 0], pR: [10, 6, 0], tR: [-10, 8, 0], ...GUARDIA_L, R: [-0.26, -0.02, 0.08], Rc: 1, pR_: [0.02, 0.34, 0.78], pRr: [40, 6, 0], pRk: [-0.5, 0.7, 0.6] }, { pR_: [0.08, 0.36, 0.74] }],
+  gomitoSu: [{ b: [0, 0.62, -0.04], bR: [-40, 10, 0], pR: [-52, 16, 0], R: [-0.18, -0.06, 0.14], Rc: 1, Rp: [0, 1, 0], ...GUARDIA_L }, { b: [0, 0.9, 0.1], bR: [20, -6, 0], pR: [48, -8, -8], tR: [-14, -12, 0], R: [-0.1, 0.34, 0.08], Rg: [0, 0.9, 1], Rc: 1, Rp: [1, 0, 0], Rd: [0.2, 0.2, -1], L: [0.16, 0, 0.18], Lc: 1, pR_: [-0.12, 0.13, -0.26], pRr: [-26, 34, 0] }, { b: [0, 0.92, 0.1], pR: [54, -12, -10] }],
+  medio: [{ r: [-45, 0, 0], ...SU_UNA, b: [0.04, 0.82, -0.03], pR: [-40, 4, 0], ...GUARDIA_L, R: [-0.2, 0.12, 0.16], Rc: 1, pR_: [-0.3, 0.5, 0.06], pRr: [-30, 50, 0], pRk: [-0.8, 0.5, 0.6] }, { r: [8, 0, 0], ...SU_UNA, b: [0.04, 0.93, -0.02], bR: [30, -8, 14], pR: [14, -4, 20], tR: [-10, 4, -10], ...GUARDIA_L, R: [-0.38, -0.04, -0.06], Rc: 1, pR_: [0.02, 1.08, 0.8], pRr: [60, 30, 0], pRk: [-0.8, 0.7, 0.3] }, { r: [34, 0, 0] }],
+};
+/** Gomito girato: un giro intero sul piede, il gomito arriva in fondo al giro. */
+const girato = (a, dura) => { const fine = (o) => crea(M.gomiti[1][1], { r: [360, 0, 0], ...o }); return [[a * 0.4, p({ r: [-35, 0, 0], b: [0, 0.66, -0.06], pR: [-30, 10, 0], L: [-0.06, 0.1, 0.24], R: [0.04, 0.08, 0.22], Lc: 1, Rc: 1 })], [a * 0.75, p({ r: [190, 0, 0], b: [0, 0.76, 0], pR: [-10, 6, 0], tR: [30, 0, 0], L: [0.12, 0.14, 0.24], R: [-0.12, 0.16, 0.22], Lc: 1, Rc: 1, pL: [0.08, 0.088, 0.1], pR_: [-0.08, 0.14, -0.1] }), 'l'], [a, fine({}), 'e'], [a + (dura - a) * 0.35, fine({ pR: [88, 6, 9] })], [dura, FINE]]; };
+const volante = (o) => crea(ARIA, o), VOLO_GINOCCHIO = volante({ b: [0, 0.98, 0.06], bR: [10, -16, 0], pR: [4, 6, 0], L: [0.14, 0, 0.34], R: [-0.14, -0.02, 0.32], Lc: 1, Rc: 1, pR_: [-0.05, 0.72, 0.28], pRr: [0, 50, 0], pRk: [0, 0.5, 1], pL: [0.1, 0.28, -0.34], pLr: [0, 65, 0] }), VOLO_PUGNO = volante({ b: [0, 0.96, 0.05], bR: [10, 10, 0], pR: [46, 18, 0], tR: [-12, -6, 0], R: [0.02, 0.15, 0.67], ...PUGNO_R, L: [0.2, 0.02, 0.06], Lc: 1, pL: [0.1, 0.56, 0.26], pLr: [0, 30, 0], pR_: [-0.12, 0.34, -0.5], pRr: [0, 70, 0] });
+Object.assign(M, {
+  palmo1: ritmo(M.videopatia, 14, 4), basso1: colpo(4, 18, ...F.basso), gancio1: colpo(4, 18, ...F.gancio), gomito1: ritmo(M.gomiti, 16, 5), ginocchio1: colpo(5, 19, ...F.ginocchio), medio1: colpo(5, 20, ...F.medio),
+  montante1: colpo(6, 31, ...F.montante), frontale1: colpo(7, 32, ...F.frontale), giro1: girato(8, 34),
+  chiudiMontante: colpo(9, 37, ...F.montante), chiudiMartello: colpo(9, 37, ...F.martello), chiudiCalcio: ritmo(M.dengyi, 17, 9),
+  gancio: colpo(9, 31, ...F.gancio), frontale: colpo(9, 32, ...F.frontale), gomitoAvanti: ritmo(M.corsa, 7, 9), ginocchioAvanti: colpo(9, 31, ...F.ginocchio),
+  montante: colpo(6, 28, ...F.montante), gomitoSu: colpo(6, 27, ...F.gomitoSu), basso: colpo(6, 25, ...F.basso), terra: ritmo(M.jidi, 18, 6),
+  ginocchioCorsa: colpo(6, 33, ...F.ginocchio), calcioCorsa: ritmo(M.dengyi, 17, 6),
+  martello: colpo(16, 45, ...F.martello), calcioLato: ritmo(M.dengyi, 17, 16), calcioLoto: ritmo(M.bailian, 17, 16), gomitoGiro: girato(16, 46),
+  montanteForte: [[6, p(F.montante[0])], [12, p(F.montante[1]), 'c'], [17, p({ ...F.montante[1], b: [0, 1.12, 0.06], R: [-0.04, 0.68, 0.16], pL: [0.08, 0.4, 0.12], pLr: [0, 40, 0], pR_: [-0.1, 0.16, -0.16], pRr: [0, 60, 0] }), 'e'], [26, p({ ...F.montante[1], b: [0, 1.06, 0.05], R: [-0.05, 0.66, 0.12], pL: [0.08, 0.34, 0.12], pLr: [0, 40, 0], pR_: [-0.1, 0.12, -0.16], pRr: [0, 60, 0] })], [36, CHINO], [45, G]],
+  pestone: ritmo(M.mortaio, 22, 10),
+  ginocchioVolo: [[5, volante({ pR: [-24, 12, 0], L: [0.14, 0.26, 0.42], R: [-0.14, 0.26, 0.4], pR_: [-0.1, 0.4, -0.1] })], [9, VOLO_GINOCCHIO, 'e'], [20, VOLO_GINOCCHIO], [40, ARIA]],
+  pugnoVolo: [[5, volante({ bR: [-40, 4, 0], pR: [-62, 0, 0], R: [-0.26, 0.1, -0.06], ...PUGNO_R, L: [0.02, 0.18, 0.44] })], [9, VOLO_PUGNO, 'e'], [18, VOLO_PUGNO], [40, ARIA]],
+  presa: [[3, p({ b: [0, 0.78, -0.04], L: [0.16, 0.16, 0.34], R: [-0.16, 0.14, 0.32], Lp: [0, 0, 1], Rp: [0, 0, 1] })], [6, p({ ...ARCO, b: [0, 0.74, 0.1], bR: [-8, 6, 0], pR: [-6, 10, 0], L: [0.08, 0.1, 0.56], R: [-0.08, 0.06, 0.56], Lp: [-1, 0, 0], Rp: [1, 0, 0] }), 'e'], [12, p({ ...ARCO, b: [0, 0.74, 0.1], bR: [-8, 6, 0], pR: [-6, 10, 0], L: [0.06, 0.06, 0.5], R: [-0.06, 0.04, 0.5], Lc: 1, Rc: 1 })], [36, G]],
+});
+
+// ------------------------------------------------------------- le leve: due corpi
+/** Mani che tengono un polso; quelle vere le porta lì gioco.js, qui basta che la spalla guardi dalla parte giusta. */
+const TENUTA = { L: [0.06, 0.02, 0.44], R: [-0.06, 0, 0.42], Lc: 1, Rc: 1, Lp: [-1, 0, 0], Rp: [1, 0, 0] };
+const TIENE = p({ ...DIETRO, b: [0, 0.74, -0.08], bR: [-22, 6, 0], pR: [-26, 10, 0], tR: [-12, 2, 0], ...TENUTA });
+const PRESO = p({ b: [0, 0.78, 0.04], bR: [6, 6, 0], pR: [20, 14, 0], tR: [-10, 2, 0], R: [0.02, 0.06, 0.54], Rc: 1, L: [0.22, 0.1, 0.2], Ld: [0, 0.6, 0.6] });
+const PALMO_SU = p({ ...ARCO, b: [0, 0.84, 0.14], bR: [14, -4, 0], pR: [44, -6, 0], tR: [-14, -12, 0], R: [-0.02, 0.4, 0.5], Rp: [0, 0.3, 1], Rd: [0, 1.5, 0], L: [0.18, -0.1, 0.12], Lc: 1, pR_: [-0.12, 0.14, -0.34], pRr: [-26, 34, 0] });
+const SCHIENA = p({ r: [180, 0, 0], b: [0, 0.68, -0.04], bR: [0, 10, 0], pR: [0, 16, 0], tR: [-10, 4, 0], L: [0.04, 0.2, 0.3], R: [-0.08, 0.22, 0.28], Lc: 1, Rc: 1, ...PIEDI, pL: [0.17, 0.088, 0.04], pR_: [-0.17, 0.088, 0] });
+const INCHINO = { b: [0, 0.8, -0.14], bR: [0, 40, 0], pR: [0, 82, 0], tR: [0, 50, 0], L: [0.08, -0.24, 0.42], R: [-0.08, -0.26, 0.42] };
+const RAPITO = p({ ...ARCO_D, b: [0, 0.68, 0.14], bR: [40, 0, 6], pR: [58, -2, 10], tR: [-8, 0, -4], R: [-0.1, 0.26, 0.5], Rp: [0.2, 1, 0], Rd: [-0.2, 0.5, 1], L: [0.3, -0.16, 0.1], Lc: 1 });
+const COLPO_GIU = p({ ...ARCO, b: [0, 0.52, 0.16], bR: [10, 44, 0], pR: [26, 72, 0], tR: [-6, -30, 0], R: [-0.02, -0.38, 0.42], Rc: 1, Rp: [1, 0, 0], Rd: [0, -1, 0.4], L: [0.3, 0.26, -0.06], Lg: [0.6, 0.8, 0], Lc: 1, pL: [0.14, 0.088, 0.5], pR_: [-0.16, 0.12, -0.42] });
+Object.assign(M, {
+  // il polso si avvita verso il basso finché l'altro è in ginocchio, poi il tallone
+  levaFilo: [[10, TIENE], [28, p({ ...DIETRO, b: [0, 0.6, -0.16], bR: [-34, 12, 0], pR: [-40, 24, 0], tR: [-10, 10, 0], ...TENUTA, L: [0.06, -0.24, 0.38], R: [-0.06, -0.26, 0.36] }), 'c'], [58, p({ ...DIETRO, b: [0, 0.57, -0.17], bR: [-34, 14, 0], pR: [-42, 28, 0], tR: [-10, 12, 0], ...TENUTA, L: [0.06, -0.26, 0.38], R: [-0.06, -0.28, 0.36] })], [69, p(F.frontale[0])], [76, p({ ...F.frontale[1], pR_: [-0.03, 0.94, 0.86], pRr: [0, -6, 0] }), 'c'], [88, p({ ...F.frontale[1], pR_: [-0.03, 0.92, 0.84], pRr: [0, -6, 0] })], [112, G]],
+  // si gira sotto il braccio, lo carica sulla schiena e lo manda dall'altra parte
+  levaSchiena: [[10, TIENE], [30, SCHIENA], [38, crea(SCHIENA, { b: [0, 0.6, -0.08], pR: [0, 30, 0] })], [52, crea(SCHIENA, INCHINO), 'c'], [66, crea(SCHIENA, { ...INCHINO, b: [0, 0.74, -0.16] })], [67.4, crea(SCHIENA, { ...INCHINO, b: [0, 0.74, -0.16] })], [67.5, crea(SCHIENA, { ...INCHINO, b: [0, 0.74, -0.16], r: [0, 0, 0] })], [80, crea(SCHIENA, { ...INCHINO, b: [0, 0.72, -0.12], pR: [0, 62, 0], r: [0, 0, 0] })], [104, G]],
+  // la sinistra tiene il polso, la destra spezza il gomito; poi gomito al fianco e palmo sotto il mento
+  levaPiccola: [[10, TIENE], [20, p({ ...DIETRO, b: [-0.02, 0.68, -0.14], bR: [-50, 6, 0], pR: [-70, 8, 0], tR: [-20, 2, 0], L: [0, -0.02, 0.38], Lc: 1, R: [-0.28, 0.16, -0.02], Rp: [0, 0, 1], Rd: [0, 1.4, 0] })], [26, p({ ...ARCO, b: [0, 0.68, 0.06], bR: [6, 8, 0], pR: [32, 14, 0], tR: [-12, 2, 0], L: [0.06, -0.08, 0.3], Lc: 1, R: [0, 0.1, 0.5], ...SPINTA_R }), 'c'], [42, p({ ...DIETRO, b: [-0.02, 0.64, -0.1], bR: [-50, 8, 0], pR: [-76, 12, 0], tR: [-18, 4, 0], L: [0, -0.04, 0.36], Lc: 1, R: [-0.16, 0.12, 0.08], Rg: [-0.6, 0.2, -1], Rc: 1 })], [54, M.gomiti[1][1], 'c'], [60, M.gomiti[2][1]], [70, p(F.montante[0])], [78, PALMO_SU, 'c'], [90, crea(PALMO_SU, { b: [0, 0.88, 0.14], R: [-0.03, 0.5, 0.42] })], [112, G]],
+  // la gamba va dietro, il braccio apre come una criniera: a terra, e il pugno lo segue
+  levaCriniera: [[10, TIENE], [24, p({ b: [0, 0.7, -0.06], bR: [-10, 8, 0], pR: [-20, 14, 0], tR: [-6, 0, 0], L: [-0.02, 0.06, 0.38], Lc: 1, R: [0.1, -0.16, 0.3], Rp: [0, 1, 0], Rd: [0.6, 0, 0.8], pL: [0.1, 0.088, -0.12], pLr: [34, 0, 0], pR_: [-0.1, 0.3, 0.22], pRr: [0, 16, 0] })], [36, RAPITO, 'e'], [50, crea(RAPITO, { b: [0, 0.62, 0.16], pR: [66, 26, 12], R: [-0.14, 0.02, 0.56] }), 'c'], [68, p({ b: [0, 0.8, 0], bR: [-40, 0, 0], pR: [-58, -8, 0], tR: [-10, 24, 0], R: [-0.24, 0.5, -0.06], ...PUGNO_R, L: [0.08, 0.02, 0.4], Lp: [0, -1, 0], pL: [0.1, 0.088, 0.3], pR_: [-0.14, 0.088, -0.3] })], [80, COLPO_GIU, 'c'], [94, COLPO_GIU], [116, G]],
+  // gli entra con la schiena nel petto, il braccio dell'altro bloccato sulla spalla
+  levaSpalla: [[10, TIENE], [32, crea(SCHIENA, { r: [140, 0, 0] })], [54, crea(SCHIENA, { r: [120, 0, 0], b: [0, 0.58, 0.14], pR: [0, 34, 0], L: [0.06, 0.04, 0.34], R: [-0.08, 0.06, 0.32] })], [64, crea(SCHIENA, { r: [165, 0, 0], b: [0, 0.68, -0.24], bR: [0, -8, 0], pR: [0, -20, 0], tR: [0, -4, 0], L: [0.4, -0.06, 0.1], R: [-0.4, -0.04, 0.08], pL: [0.16, 0.088, 0.2], pR_: [-0.16, 0.088, -0.32] }), 'c'], [78, crea(SCHIENA, { r: [165, 0, 0], b: [0, 0.68, -0.24], bR: [0, -8, 0], pR: [0, -20, 0], tR: [0, -4, 0], L: [0.4, -0.08, 0.1], R: [-0.4, -0.06, 0.08], pL: [0.16, 0.088, 0.2], pR_: [-0.16, 0.088, -0.32] })], [104, FINE]],
+});
+const GINOCCHIO = p({ b: [0, 0.46, -0.02], bR: [-4, 18, 0], pR: [14, 46, 10], tR: [-6, -14, 14], R: [0, 0.16, 0.46], Rc: 0, Rp: [0, 1, 0], L: [0.26, -0.24, 0.2], Ld: [0, -1, 0.3], pL: [0.12, 0.088, 0.24], pR_: [-0.12, 0.1, -0.36], pRr: [-10, 60, 0], pRk: [-0.1, -0.2, 1] });
+const PIEGATO = p({ b: [0, 0.78, -0.16], bR: [0, 20, 0], pR: [6, 50, 0], tR: [0, 10, 0], L: [0.16, -0.1, 0.34], R: [-0.14, -0.14, 0.32], pR_: [-0.14, 0.088, -0.34] });
+const SULLE_SPALLE = { bR: [0, 20, 0], pR: [0, 34, 0], tR: [0, 20, 0], R: [-0.06, 0.34, 0.42], Rc: 1, L: [0.36, 0.3, 0.2], pL: [0.12, 0.2, -0.1], pLr: [0, 50, 0], pR_: [-0.12, 0.12, -0.24], pRr: [0, 60, 0] };
+/** Le stesse leve viste da chi le subisce. */
+const SUBITE = {
+  levaFilo: [[10, PRESO], [28, GINOCCHIO, 'c'], [34, crea(GINOCCHIO, { b: [0, 0.43, -0.02], tR: [-6, -34, 20] })], [58, crea(GINOCCHIO, { b: [0, 0.42, -0.02], pR: [16, 50, 12], tR: [-6, -38, 22] })], [76, crea(GINOCCHIO, { pR: [6, 30, 4], tR: [0, 0, 0], R: [-0.2, 0, 0.2] })]],
+  levaSchiena: [[10, PRESO], [30, crea(PRESO, { pR: [10, 26, 0], R: [-0.04, 0.24, 0.5] })], [40, p({ r: [0, 78, 0], ...SULLE_SPALLE })], [48, p({ r: [0, 170, 0], ...SULLE_SPALLE }), 'l'], [57, p({ r: [0, 228, 0], ...SULLE_SPALLE, perno: 0.7, bR: [0, 0, 0], pR: [0, 0, 0] }), 'l'], [66, crea(STESO, { r: [0, 274, 0], perno: 0.16 }), 'l']],
+  levaPiccola: [[10, PRESO], [20, crea(PRESO, { R: [0, 0.12, 0.56] })], [26, crea(PRESO, { bR: [-14, 20, 0], pR: [-10, 40, 16], tR: [-10, -26, 10], R: [-0.06, 0.24, 0.5] }), 'c'], [46, crea(PRESO, { bR: [-10, 14, 0], pR: [-4, 24, 10], tR: [-10, -14, 8], R: [-0.04, 0.14, 0.5] })], [54, PIEGATO, 'c'], [78, crea(PIEGATO, { b: [0, 0.82, -0.08], pR: [4, 40, 0] })]],
+  levaCriniera: [[10, PRESO], [26, crea(PRESO, { pR: [10, 2, 0], R: [-0.02, 0, 0.5] })], [36, p({ r: [0, -18, 0], perno: 0.3, pR: [0, -14, 0], tR: [0, -16, 0], L: [0.44, 0.2, 0.2], R: [-0.1, 0.06, 0.48] })], [50, STESO, 'c'], [80, STESO]],
+  levaSpalla: [[10, PRESO], [32, crea(PRESO, { pR: [10, 30, 0], R: [-0.04, 0.22, 0.52], tR: [-6, -20, 8] })], [54, crea(PRESO, { b: [0, 0.74, 0.02], pR: [10, 40, 0], R: [-0.04, 0.16, 0.52], tR: [-6, -26, 10] })], [64, crea(PIEGATO, { b: [0, 0.82, -0.1], pR: [0, 34, 0], L: [0.3, 0, 0.4], R: [-0.3, 0, 0.4] }), 'c']],
+};
+for (const k of LEVE) if (!SUBITE[k]) throw new Error('manca chi subisce ' + k);
+/** Chi tiene cosa: [dal, al, mano di chi tiene, osso dell'altro], in fotogrammi della leva. Le mani si chiudono e si aprono in pochi fotogrammi. */
+export const MANI = {
+  tiene: [[0, 999, 'L', 'avambraccioR', 0.6], [0, 999, 'R', 'manoR']],
+  levaFilo: [[0, 66, 'L', 'manoR'], [0, 66, 'R', 'manoR', -0.05]],
+  levaSchiena: [[0, 58, 'L', 'avambraccioR', 0.5], [0, 62, 'R', 'manoR']],
+  levaPiccola: [[0, 64, 'L', 'manoR'], [0, 12, 'R', 'manoR'], [23, 32, 'R', 'avambraccioR']],
+  levaCriniera: [[0, 54, 'L', 'manoR'], [0, 14, 'R', 'manoR'], [78, 92, 'R', 'petto']],
+  levaSpalla: [[0, 56, 'L', 'avambraccioR', 0.5], [0, 56, 'R', 'manoR']],
+};
 for (const k in MOSSE) if (!M[radice(k)]) throw new Error('manca l\'animazione di ' + k);
 
 const RITMO = { c: (t) => t * t * t * (0.4 + 0.6 * t), e: (t) => 1 - (1 - t) ** 3, l: (t) => t };
@@ -224,6 +300,10 @@ export function creaAnimatore(fase = 0) {
         if (f.tipo === 'alto') return mescola(G, crea(G, { b: [0, 0.86, -0.08], bR: [-24, -12, 0], pR: [-20, -26, 0], tR: [-10, -38, 0], L: [0.34, 0.14, 0.2], R: [-0.36, 0.08, 0.05] }), 0.3 + 0.7 * k, o);
         return mescola(G, crea(G, { b: [0, 0.76, -0.16], bR: [-10, 14, 0], pR: [14, 26, 4], tR: [22, 10, 10], L: [0.2, -0.05, 0.3], R: [-0.2, -0.12, 0.26], pR_: [-0.14, 0.088, -0.36] }), 0.3 + 0.7 * k, o);
       }
+      case 'leva': return campiona(M[f.mossa], f.t + (f.resto ?? 0), temp, inizio);
+      case 'levato': return campiona(SUBITE[f.mossa], f.t + (f.resto ?? 0), temp, inizio);
+      case 'tiene': { const o = temp; o.set(TIENE); o[I.bacino + 2] -= 0.02 * sin(t * 30) + 0.02; return o; }
+      case 'preso': { const o = temp; o.set(PRESO); o[I.pettoR] += 7 * sin(t * 26); o[I.testaR] += 6 * sin(t * 26 + 1); return o; }
       case 'steso': return STESO;
       case 'atterraggio': return mescola(f.primaSteso ? STESO : CHINO, CHINO, ss(0, 8, f.t), temp);
       case 'stordito': { const o = mescola(G, CHINO, 0.3, temp); o[I.testaR] += sin(t * 3.1) * 16; o[I.testaR + 2] += cos(t * 3.1) * 16; o[I.pettoR + 1] += 10 + sin(t * 2.2) * 6; o[I.pettoR + 2] += cos(t * 2.2) * 7; o.set([0.16, -0.3, 0.16], 16); o.set([-0.2, -0.3, 0.1], 29); o.set([0, -0.5, 0], 22); o.set([0, -0.5, 0], 35); return o; }

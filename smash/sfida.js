@@ -10,6 +10,7 @@ import { ENTRATE, creaEntrate, creaSegni } from './entrate.js';
 import { FIGURE_ARMI, creaArma, liberaArma } from './armi.js';
 import { creaTemi } from './temi.js';
 import { lettere, misuraArti, pennellata, scudo } from './comune.js';
+import { LEGGERO } from './motore/quality.js';
 import { createPipeline } from './motore/render-pipeline.js';
 import { shared } from './motore/arena-shaders.js';
 import { createAura, createDust, createImpacts, createProjectile, createShards, createTrail, createWaves } from './motore/fx.js';
@@ -43,11 +44,12 @@ export async function creaSfida({ MOVES, LOOK }) {
 
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas: tela, antialias: false, powerPreference: 'high-performance' }); } catch (e) { radiceDom.remove(); throw e; }
-  const leggera = matchMedia('(pointer: coarse)').matches, scena = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.3, 260), sole = new THREE.DirectionalLight();
+  const leggera = LEGGERO, scena = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.3, 260), sole = new THREE.DirectionalLight();
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  const pipeline = createPipeline({ renderer, scene: scena, camera: cam, sun: sole, size: [2, 2], partenza: leggera ? 2 : 0 }); pipeline.sole = sole;
-  const misura = [0, 0];
-  const adatta = () => { const w = radiceDom.clientWidth || innerWidth || 1, h = radiceDom.clientHeight || innerHeight || 1; if (w === misura[0] && h === misura[1]) return; misura[0] = w; misura[1] = h; cam.aspect = w / h; cam.updateProjectionMatrix(); renderer.setSize(w, h, false); pipeline.composer.setSize(w, h); };
+  const pipeline = createPipeline({ renderer, scene: scena, camera: cam, sun: sole, size: [2, 2] }); pipeline.sole = sole;
+  const misura = [0, 0]; let daMisurare = true; // leggere le misure a ogni fotogramma costringe il browser a reimpaginare
+  new ResizeObserver(() => { daMisurare = true; }).observe(radiceDom);
+  const adatta = () => { if (!daMisurare) return; daMisurare = false; const w = radiceDom.clientWidth || innerWidth || 1, h = radiceDom.clientHeight || innerHeight || 1; if (w === misura[0] && h === misura[1]) return; misura[0] = w; misura[1] = h; cam.aspect = w / h; cam.updateProjectionMatrix(); renderer.setSize(w, h, false); pipeline.composer.setSize(w, h); };
 
   // ------------------------------------------------------------- effetti
   let arena = null, arenaId = null, bagliore = 0, colpoVisivo = 0, scossa = 0, fermo = 0, lento = 0, zoom = 0, tempo = 0, vel = 1, raf = 0, ultimo = 0, salto = false, viva = false, rotta = false, tEntrata = null;
@@ -71,7 +73,7 @@ export async function creaSfida({ MOVES, LOOK }) {
   function saltaTutto() { if (!viva || salto) return; salto = true; avvisaSalto(); for (const c of [...compiti]) { compiti.delete(c); c.fa?.(1, 1); c.ok(); } }
 
   // ------------------------------------------------------------- lottatori: si scaricano quando servono e restano pronti
-  const modelli = new Map(), inArrivo = new Map(), MASSIMO = leggera ? 8 : 18; let uso = 0;
+  const modelli = new Map(), inArrivo = new Map(), MASSIMO = leggera ? 8 : 18; let uso = 0, daScaldare = true; // c'è qualcosa che la scheda video non ha mai disegnato
   const volto = (id) => (ENTRATE[id] ? id : 'ombra');
   function prendi(chiave) {
     const pronto = modelli.get(chiave); if (pronto) { pronto.uso = ++uso; return Promise.resolve(pronto); }
@@ -79,7 +81,7 @@ export async function creaSfida({ MOVES, LOOK }) {
       try {
         const [id, altro] = chiave.split('#')[0].split('+'), C = altro ? LOOK[altro] : volto(id) === 'ombra' && LOOK[id]; // la carta senza volto porta i suoi colori, chi nasce da una fusione la giacca dell'altro
         const l = await caricaLottatore(volto(id), C ? { giacca: C[0], cintura: C[1] } : null);
-        l.arto = misuraArti(l); l.uso = ++uso; l.gruppo.visible = l.preso = false; scena.add(l.gruppo); if (arena) await renderer.compileAsync(l.gruppo, cam, scena).catch(() => {}); // invisibile: può arrivare a scena aperta
+        l.arto = misuraArti(l); l.uso = ++uso; l.gruppo.visible = l.preso = false; scena.add(l.gruppo); if (arena) await pipeline.compila(l.gruppo, false); daScaldare = true; // invisibile: può arrivare a scena aperta
         modelli.set(chiave, l); return l;
       } finally { inArrivo.delete(chiave); }
     })());
@@ -92,7 +94,7 @@ export async function creaSfida({ MOVES, LOOK }) {
   async function costruisci(terreno) {
     const id = LUOGHI[terreno] ?? 'tempio'; if (arenaId === id) return;
     arena?.libera(); arena = null; arenaId = null; arena = await creaArena({ scene: scena, renderer, pipeline, leggera, id }); arenaId = id;
-    await renderer.compileAsync(scena, cam).catch(() => {}); pipeline.governor.settle(120);
+    daScaldare = true; pipeline.governor.settle(120);
   }
   /** Uno per ogni descrizione, anche quando la stessa carta gioca in tutte e due le squadre. */
   const chiavi = (lista) => { const visti = {}; return lista.map((d) => { const k = d.fusion ? `${d.card}+${d.fusion}` : d.card, n = visti[k] = (visti[k] ?? 0) + 1; return n > 1 ? `${k}#${n}` : k; }); };
@@ -176,9 +178,9 @@ export async function creaSfida({ MOVES, LOOK }) {
     regia(ds); arena?.aggiorna(df, tempo); fx.schegge.update(df); fx.polvere.update(df); fx.lampi.update(df); fx.onde.update(df); segni.aggiorna(df); entrate.aggiorna(dg, tEntrata, tempo); scriviNumeri(ds);
     const g = pipeline.grade.uniforms; g.uTime.value = tempo; g.uImpact.value = colpoVisivo; pipeline.volume.uniforms.uTime.value = tempo; pipeline.bloom.strength = (arena?.bloom ?? 0.3) + bagliore; shared.uPunti.value = renderer.domElement.height / 1080;
     if (colpoVisivo > 0.02) { vv.copy(fuoco).project(cam); g.uCenter.value.set(lim(vv.x * 0.5 + 0.5, 0, 1), lim(vv.y * 0.5 + 0.5, 0, 1)); }
-    if (arena) pipeline.composer.render(dt);
+    if (arena) pipeline.disegna(dt);
   }
-  function giro(ora) { if (!viva) return; raf = requestAnimationFrame(giro); const dt = (ora - ultimo) / 1000; ultimo = ora; if (dt <= 0) return; fotogramma(min(dt, 0.1)); pipeline.governor.sample(dt); }
+  function giro(ora) { if (!viva) return; raf = requestAnimationFrame(giro); if (!pipeline.tocca(ora)) return; const dt = (ora - ultimo) / 1000; ultimo = ora; if (dt <= 0) return; fotogramma(min(dt, 0.1)); pipeline.governor.sample(dt); }
   document.addEventListener('visibilitychange', nascosta);
   tela.addEventListener('webglcontextlost', (e) => { e.preventDefault(); rotta = true; saltaTutto(); });
 
@@ -273,7 +275,7 @@ export async function creaSfida({ MOVES, LOOK }) {
     viva = true; salto = false; vel = spec.speed || 1; radiceDom.hidden = false; document.body.classList.add('arena-open'); $('.sf-tempo').innerHTML = spec.controls || ''; lampoDom.style.opacity = 0; grido.className = 'sm-grido'; carta.className = 'sm-carta'; colonne.forEach((c) => c.replaceChildren()); adatta();
     const ks = chiavi(lista), saltato = new Promise((ok) => { avvisaSalto = ok; }), barra = $('.sf-carico em'); let n = 0; barra.style.transform = 'scaleX(.05)';
     const attesa = setTimeout(() => { carico.hidden = false; }, arena ? 120 : 0), avanti = () => { barra.style.transform = `scaleX(${++n / (ks.length + 1)})`; };
-    const lavoro = (async () => { await luogo(spec.terrain); avanti(); if (spec.move) temi.prepara([spec.move]); return Promise.all(ks.map((k) => prendi(k).then((l) => { l.preso = true; avanti(); return l; }))); })();
+    const lavoro = (async () => { await luogo(spec.terrain); avanti(); if (spec.move && temi.prepara([spec.move])) daScaldare = true; const pronti = await Promise.all(ks.map((k) => prendi(k).then((l) => { l.preso = true; avanti(); return l; }))); if (daScaldare) { daScaldare = false; await pipeline.compila(); } return pronti; })();
     let L; try { L = await Promise.race([lavoro, saltato.then(() => null)]); } finally { clearTimeout(attesa); carico.hidden = true; }
     if (!L) { lavoro.then((ls) => ls.forEach((l) => { if (!attori.some((a) => a.l === l)) l.preso = false; })).catch(() => {}); return false; }
     sgombera(); lista.forEach((d, i) => recluta(d, L[i], spec.viewer == null || spec.viewer < 0 ? d === spec.attacker || d.ally || d.owner === 0 : d.owner === spec.viewer)); sfoltisci();

@@ -5,6 +5,15 @@
  */
 window.NOVITA = [
   {
+    data: '2027-01-01',
+    titolo: 'Leve Chen, colpi nuovi e telefono più fluido',
+    testo: [
+      'In Stone Temple Smash arrivano le leve dello stile Chen. Premi Presa da vicino (batte la guardia), aspetta che il cerchio si chiuda e premi un colpo: se il momento è giusto parte la leva, con la ripresa che cambia. Sono cinque, e con una direzione scegli quale. Dopo una parata perfetta basta un colpo subito. Chi è preso può liberarsi, ma solo nel primo istante.',
+      'I colpi normali cambiano di continuo: montanti, ganci, ganci dall\'alto, gomiti, ginocchiate, calci di tallone, laterali e circolari. Il colpo leggero ripetuto fa otto sequenze diverse, e il colpo forte a metà sequenza la chiude.',
+      'La grafica è molto più leggera sui telefoni, in Smash e nelle sfide con le carte: meno scatti e immagine più nitida.',
+    ],
+  },
+  {
     data: '2026-12-31',
     titolo: 'Smash online e mosse a tema',
     testo: [

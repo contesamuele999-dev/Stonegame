@@ -48,6 +48,8 @@ export function creaSegni(scena, quanti = 5) {
   return {
     mostra(c, tinta, x, y, z, lato, dura, forza = 1) { const s = pool[giro++ % quanti]; Object.assign(s, { vita: 0, dura, lato }); s.u.uT.value = lastra(c); s.u.uC.value.set(tinta); s.u.uSeme.value = random() * 50; s.u.uForza.value = forza; s.m.position.set(x, y, z); s.m.visible = true; },
     aggiorna(dt) { for (const s of pool) { if (!s.m.visible) continue; s.vita += dt; const k = s.vita / s.dura; if (k >= 1) { s.m.visible = false; continue; } s.u.uK.value = k; s.m.scale.setScalar(s.lato * (1 + 0.5 * (1 - min(1, k * 9)) ** 2 + k * 0.05)); } },
+    /** Scrive in anticipo gli ideogrammi che serviranno. */
+    prepara(segni, renderer) { for (const c of segni) renderer.initTexture(lastra(c)); },
     spegni() { for (const s of pool) s.m.visible = false; }, libera() { for (const t of Object.values(lastre)) t.dispose(); },
   };
 }

@@ -261,8 +261,8 @@ export function creaTemi(scena, { leggera = false, suolo = () => 0 } = {}) {
     },
     /** Toglie tutto subito e rimette a posto i corpi. */
     svuota() { for (const e of vivi) via(e); for (const c of [...corpi.values()]) { c.l.gruppo.rotation.z = 0; spegniCorpo(c); } },
-    /** Prepara gli oggetti delle mosse che possono servire: si disegnano un attimo, grandi un millimetro, così la scheda video li ha già pronti. */
-    prepara(nomi) { const s = new Set(); for (const n of nomi) { const T = TEMI[n]; if (T) for (const p of ['su', 'giu', 'via', 'fine']) for (const r of T[p] ?? []) s.add(r[0]); } for (const m of s) if (!stampi.has(m)) entra(m, FINTO, { s: 0.001, vita: 0.4 }, null).o.position.set(0, 1, 0); },
+    /** Prepara gli oggetti delle mosse che possono servire: si disegnano un attimo, grandi un millimetro, così la scheda video li ha già pronti. Vero se ce n'erano di nuovi. */
+    prepara(nomi) { const s = new Set(); for (const n of nomi) { const T = TEMI[n]; if (T) for (const p of ['su', 'giu', 'via', 'fine']) for (const r of T[p] ?? []) s.add(r[0]); } const nuovi = [...s].filter((m) => !stampi.has(m)); for (const m of nuovi) entra(m, FINTO, { s: 0.001, vita: 0.4 }, null).o.position.set(0, 1, 0); return nuovi.length > 0; },
     libera() { io.svuota(); for (const g of stampi.values()) g.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); if (o.material?.map) o.material.dispose(); }); stampi.clear(); for (const m of Object.values(lucide)) m.dispose(); },
     get quanti() { return vivi.size; },
   };
