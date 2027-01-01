@@ -211,4 +211,16 @@ assert.ok(duos > 0, 'il computer non usa mai le tecniche di coppia');
   const hp = t.hp; assert.ok(S.doAction(c, { actor: silvia.uid, move: -1, target: t.uid }));
   assert.ok(t.hp < hp && !silvia.st.some(s => s.type === 'fuga'), 'il rientro non colpisce o la fuga resta');
 }
+// leva dello stile Chen: una prova per turno, solo a mani nude, +25% di danni; senza la prova tutto resta com'era
+{
+  const nuova = () => S.createGame({ seed: 9, first: 0, gymEvents: false, combat2: true, players: [{ name: 'A', cards: ['elia', 'vittorio', 'caterina', 'viola'] }, { name: 'B', cards: ['samuele', 'annastella', 'lorenzo', 'remigio'] }] });
+  const colpo = (leva, arma) => { const g = nuova(), [u, v] = g.players[0].field, t = g.players[1].field[0], hp = t.hp; if (arma) u.weapon = arma; S.doAction(g, { actor: u.uid, move: -1, target: t.uid, ...(leva === undefined ? {} : { leva }) }); return { g, u, v, t, danni: hp - t.hp, seme: g.seed, scritte: g.events.filter(e => e.text === 'LEVA').length }; };
+  const senza = colpo(), fuori = colpo(false), a = colpo(true), armata = colpo(true, 'jian'), jian = colpo(undefined, 'jian');
+  assert.ok(Math.abs(a.danni / senza.danni - 1.25) < 0.05 && a.scritte === 1, `leva: ${a.danni} contro ${senza.danni}`);
+  assert.ok(fuori.danni === senza.danni && !fuori.scritte && a.seme === senza.seme, 'mancata = attacco normale, e il caso non si sposta');
+  assert.ok(armata.danni === jian.danni && !armata.scritte, 'con le armi niente leva');
+  assert.ok(S.levaPronta(senza.g, senza.v) && !S.levaPronta(fuori.g, fuori.v) && !S.levaPronta(a.g, a.v), 'una prova per turno, riuscita o no');
+  const hp = a.t.hp; a.g.events = []; S.doAction(a.g, { actor: a.v.uid, move: -1, target: a.t.uid, leva: true }); assert.ok(a.t.hp < hp && !a.g.events.some(e => e.text === 'LEVA'), 'seconda leva nello stesso turno');
+  assert.ok(a.g.turn === 1 && S.levaPronta(a.g, a.t), 'al turno dopo si riprova');
+}
 console.log(`ok · in 30 partite il computer ha usato il Qi ${qi} volte e il Cambio ${swaps}; in 20 partite di Allievi ${duos} tecniche e ${fus} fusioni`);

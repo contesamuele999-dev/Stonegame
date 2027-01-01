@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#140f0c">
-<meta name="versione" content="57">
+<meta name="versione" content="58">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="img/icona-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -404,6 +404,14 @@
   .tut .btn { margin-top: 6px; min-height: 34px; font-size: 14px; }
   .pv { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); background: #140f0cdd; color: #ff8a73; font-family: var(--label); font-weight: 700; font-size: 14px; padding: 2px 7px; border-radius: 4px; white-space: nowrap; border: 1px solid #ff8a7355; }
   .pv.ko { color: #140f0c; background: var(--gold); border-color: var(--gold); }
+  /* il momento della leva */
+  .leva-tempo { position: fixed; inset: 0; z-index: 45; background: #0009; cursor: pointer; touch-action: none; user-select: none; --c: #fff; }
+  .leva-tempo div { position: absolute; width: 0; height: 0; }
+  .leva-tempo i, .leva-tempo em { position: absolute; left: -48px; top: -48px; width: 96px; height: 96px; box-sizing: border-box; border-radius: 50%; border: 5px solid var(--c); }
+  .leva-tempo em { border-color: var(--gold); transform: scale(3); }
+  .leva-tempo b { position: absolute; top: 58px; left: -90px; width: 180px; text-align: center; font: 700 24px/1.15 var(--label); color: #fff; text-shadow: 0 2px 6px #000; }
+  .leva-tempo.ora, .leva-tempo.ok { --c: #ffd75e; } .leva-tempo.ora i, .leva-tempo.ok i { background: #ffc86066; } .leva-tempo.ora b, .leva-tempo.ok b { color: #ffe08a; font-size: 32px; }
+  .leva-tempo.no { --c: #b9aa93; } .leva-tempo.no em { opacity: .3; }
   .toast { position: fixed; left: 16px; right: 16px; top: calc(20px + env(safe-area-inset-top, 0px)); z-index: 50; max-width: 480px; margin: 0 auto; background: #2a150c; border: 2px solid var(--temple); border-radius: 10px; padding: 12px 14px; box-shadow: 0 12px 30px #000c; animation: drop .35s ease-out; }
   .toast b { font-family: var(--display); font-size: 26px; color: var(--temple); font-weight: 400; display: block; line-height: 1.1; }
   .toast p { margin: 4px 0 0; font-size: 14px; color: var(--paper); }
@@ -672,15 +680,15 @@
 <audio id="canzone-lobby" src="audio/lobby.mp3" preload="auto" loop></audio>
 <div id="app"></div>
 <div id="layer"></div>
-<script src="engine.js?v=57"></script>
-<script src="audio.js?v=57"></script>
-<script src="voce.js?v=57"></script>
-<script src="net.js?v=57"></script>
-<script src="arena3d.js?v=57"></script>
-<script src="cloud.js?v=57"></script>
-<script src="mondo.js?v=57"></script>
-<script src="storia.js?v=57"></script>
-<script src="novita.js?v=57"></script>
-<script src="ui.js?v=57"></script>
+<script src="engine.js?v=58"></script>
+<script src="audio.js?v=58"></script>
+<script src="voce.js?v=58"></script>
+<script src="net.js?v=58"></script>
+<script src="arena3d.js?v=58"></script>
+<script src="cloud.js?v=58"></script>
+<script src="mondo.js?v=58"></script>
+<script src="storia.js?v=58"></script>
+<script src="novita.js?v=58"></script>
+<script src="ui.js?v=58"></script>
 </body>
 </html>

@@ -17,7 +17,7 @@ const RIPRESE = {
 /** Mette camera e mira per il fotogramma t della leva. Restituisce il numero dell'inquadratura: quando cambia si stacca. */
 export function inquadra(c, aspetto, vai, mira) {
   const R = RIPRESE[c.nome]; let n = R.length - 1; while (n && R[n][0] > c.t) n--;
-  const [da, az, el, dist, x, y, deriva] = R[n], a = ((az + deriva * ((c.t - da) / 60)) * PI) / 180, e = (el * PI) / 180, d = dist * max(1, 1.5 / aspetto) * (1 - min(0.1, (c.t - da) * 0.0022));
+  const [da, az, el, dist, x, y, deriva] = R[n], a = ((az + deriva * ((c.t - da) / 60)) * PI) / 180, e = (el * PI) / 180, d = dist * max(1, min(2.5, 1.5 / aspetto)) * (1 - min(0.1, (c.t - da) * 0.0022));
   mira.set(c.x + x * c.dir, c.y + y, 0); vai.set(mira.x + sin(a) * cos(e) * d * c.dir, max(c.y + 0.25, mira.y + sin(e) * d), cos(a) * cos(e) * d);
   return n;
 }

@@ -876,6 +876,8 @@
       </ul>
       <h3>I danni</h3>
       <p>Danni = ATK × 50 ÷ (50 + DEF del bersaglio), con un piccolo margine casuale. Con DEF 50 il colpo si dimezza, con DEF 100 arriva un terzo.</p>
+      <h3>Leve</h3>
+      <p>Una volta per turno, quando una tua carta senza armi usa <code>Attacco</code>, un cerchio si chiude sul bersaglio: tocca lo schermo (o premi Spazio) quando combacia e parte una <b>leva dello stile Chen</b>, con il 25% di danni in più. Se sbagli il momento resta l'attacco normale. Anche il computer ci prova.</p>
       <h3>Effetti</h3>
       <ul>
         <li><b>Stordimento / Paralisi</b>: la carta salta la sua azione. Finito lo stordimento, non può essere stordita di nuovo per un turno.</li>
@@ -1309,6 +1311,7 @@
     A.hint = null;
     if (inner && inner.voice) a.formula = await voicePrompt(inner);
     else if (inner && inner.formula) a.formula = await formulaPrompt(inner);
+    if (inner && inner.basic && A.mode !== 'tutorial' && S.levaPronta(g, S.byUid(g, a.actor))) { a.leva = await tempoLeva(a.target); if (A.game !== g) return; }
     A.sel = null; A.banner = '';
     A.busy = true;
     const special = a.move >= 0;
@@ -1317,6 +1320,42 @@
     tutEvent('acted');
     if (special) tutEvent('special');
     afterAction();
+  }
+
+  // Il momento della leva: un cerchio si chiude sul bersaglio, chi tocca quando combacia la porta a segno.
+  // La prima volta va più piano e spiega. Restituisce true o false; senza un tocco è mancata.
+  const LEVA_MS = { chiude: 950, tolleranza: 130 };
+  function tempoLeva(uid) {
+    const piano = !load('levaVista', false), chiude = piano ? 2600 : LEVA_MS.chiude, tol = piano ? 220 : LEVA_MS.tolleranza;
+    store('levaVista', true);
+    return new Promise(resolve => {
+      const r = tileEl(uid) ? tileEl(uid).getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 };
+      const el = document.createElement('div'), nato = performance.now();
+      el.className = 'leva-tempo'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Leva: tocca quando il cerchio si chiude');
+      el.innerHTML = `<div style="left:${Math.min(innerWidth - 90, Math.max(90, r.left + r.width / 2))}px;top:${r.top + r.height / 2}px"><i></i><em></em><b>${piano ? 'Leva! Tocca quando il cerchio si chiude' : 'Leva…'}</b></div>`;
+      const anello = el.querySelector('em'), testo = el.querySelector('b');
+      let fatto = false;
+      const fine = ok => {
+        if (fatto) return; fatto = true;
+        clearTimeout(scade); removeEventListener('keydown', tasto, true);
+        el.className = 'leva-tempo ' + (ok ? 'ok' : 'no'); testo.textContent = ok ? 'Leva!' : 'Fuori tempo';
+        sfx(ok ? 'buff' : 'debuff'); if (ok && window.Sound) Sound.buzz(30);
+        setTimeout(() => { el.remove(); resolve(ok); }, 320);
+      };
+      // i primi istanti non contano: è ancora il tocco che ha scelto il bersaglio
+      const prova = () => { const t = performance.now() - nato; if (t > 250) fine(Math.abs(t - chiude) <= tol); };
+      const tasto = e => { if (e.key !== ' ' && e.key !== 'Enter') return; e.preventDefault(); e.stopPropagation(); if (!e.repeat) prova(); };
+      const scade = setTimeout(() => fine(false), chiude + tol + 60);
+      el.addEventListener('pointerdown', prova); addEventListener('keydown', tasto, true);
+      document.body.appendChild(el);
+      (function gira() {
+        if (fatto) return;
+        const t = performance.now() - nato, ora = Math.abs(t - chiude) <= tol;
+        anello.style.transform = `scale(${Math.max(0.6, 1 + (chiude - t) / chiude * 2).toFixed(3)})`;
+        if (el.classList.contains('ora') !== ora) { el.classList.toggle('ora', ora); if (ora) testo.textContent = 'Ora!'; }
+        requestAnimationFrame(gira);
+      })();
+    });
   }
 
   // ------------------------------------------------------------ esecuzione delle azioni
@@ -1374,6 +1413,7 @@
         if (e.text === 'PARALIZZATO') { x.stun = true; x.para = true; }
         if (e.text === 'CONFUSO') x.confuse = true;
         if (e.text === 'SCHIVATA') x.dodge = true;
+        if (e.text === 'LEVA') flags.leva = true;
         if (e.text === 'IMMUNE' || e.text === 'RESPINTO') x.immune = true;
         if (e.text === 'DISCEPOLO') x.buff = 'DISCEPOLO';
         if (e.text === 'INVERTITO') x.buff = 'ATK ⇄ DEF';
@@ -1485,7 +1525,7 @@
         const n = count[e.uid] = (count[e.uid] || 0) + 1;
         if (e.type === 'dmg') { floatOn(e.uid, `−${e.amount}`, 'dmg', n - 1); sfx(e.amount >= 45 ? 'bighit' : 'hit', e.amount); }
         if (e.type === 'heal') { floatOn(e.uid, `+${e.amount}`, 'heal', n - 1); sfx('heal'); }
-        if (e.type === 'status') { floatOn(e.uid, e.text, 'st', n - 1); sfx(e.text === 'SCHIVATA' ? 'dodge' : e.text === 'CONFUSO' ? 'confuse' : e.text === 'IMMUNE' ? 'shield' : e.text === 'COMBO' ? 'bighit' : 'stun'); }
+        if (e.type === 'status') { floatOn(e.uid, e.text, 'st', n - 1); sfx(e.text === 'SCHIVATA' ? 'dodge' : e.text === 'CONFUSO' ? 'confuse' : e.text === 'IMMUNE' ? 'shield' : ['COMBO', 'LEVA'].includes(e.text) ? 'bighit' : 'stun'); }
         fx = true;
         await sleep(pace(160));
       } else if (e.type === 'ko') { mark(e.uid, 'ko'); sfx('ko'); if (window.Sound) Sound.buzz([90, 50, 160]); fx = true; }
@@ -2633,7 +2673,7 @@
   S.UI = { storyBattle, unlockCards, unlockEvolution, toastQuick, sfx, voice: title => voicePrompt({ name: title || 'Grida con me' }), home: () => { A.screen = 'home'; render(); } };
 
   // solo per i test automatici (indirizzo che termina con #test)
-  if (location.hash === '#test') window.__sttTest = { A, S, packReplay, launch, newSetup, go, voicePrompt, storyBattle, perform, afterAction, isLocalTurn };
+  if (location.hash === '#test') window.__sttTest = { A, S, packReplay, launch, newSetup, go, voicePrompt, storyBattle, perform, afterAction, isLocalTurn, act };
 
   const replayLink = location.hash.startsWith('#replay=');
   render();

@@ -2,12 +2,13 @@
 // scena di film. Qui si mostra soltanto: chi colpisce, quanti danni e chi cade lo ha già deciso engine.js, quindi in rete
 // ogni dispositivo disegna la stessa azione per conto suo. Lo carica arena3d.js la prima volta che serve.
 import * as THREE from '../vendor/three180.js';
-import { FIGURE, MOSSE, radice } from './regole.js';
+import { FIGURE, LEVE, MOSSE, radice } from './regole.js';
 import { caricaLottatore, liberaLottatore } from './lottatore.js';
 import { I, POSE, creaAnimatore } from './pose.js';
 import { creaArena } from './arena.js';
 import { ENTRATE, creaEntrate, creaSegni } from './entrate.js';
 import { FIGURE_ARMI, creaArma, liberaArma } from './armi.js';
+import { creaFilo, inquadra as riprendi, intreccia } from './leve.js';
 import { creaTemi } from './temi.js';
 import { lettere, misuraArti, pennellata, scudo } from './comune.js';
 import { LEGGERO } from './motore/quality.js';
@@ -59,7 +60,8 @@ export async function creaSfida({ MOVES, LOOK }) {
   const palle = Array.from({ length: 6 }, () => { const g = createProjectile(); g.visible = false; g.traverse((o) => { o.frustumCulled = false; }); scena.add(g); return g; });
   const segni = creaSegni(scena, 6), trema = (k) => { scossa = max(scossa, k); }, lampo = (k) => { bagliore = max(bagliore, k); colpoVisivo = max(colpoVisivo, k * 0.6); };
   const entrate = creaEntrate({ scena, fx, segni, arena: () => arena, suona, trema, lampo });
-  const temi = creaTemi(scena, { leggera });
+  const temi = creaTemi(scena, { leggera }), filo = creaFilo(scena);
+  segni.prepara(LEVE.flatMap((k) => [...MOSSE[k].cinese].filter((_, n, t) => n < 2 || n === t.length - 1)), renderer);
   // tappeto di luce sotto i piedi: blu la squadra di chi guarda, arancio gli avversari, dorato o iridescente per le carte speciali
   const tappeti = Array.from({ length: POSTI }, () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7).rotateX(-PI / 2), new THREE.ShaderMaterial({ uniforms: { uC: { value: new THREE.Color() }, uK: { value: 0 }, uT: shared.uTime }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 vP;void main(){vP=position.xz/.85;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform vec3 uC;uniform float uK,uT;varying vec2 vP;void main(){float r=length(vP),a=atan(vP.y,vP.x);float o=exp(-pow((r-.72)/.035,2.))+exp(-pow((r-.86)/.02,2.))*.6*step(.0,sin(a*12.+uT*.8))+exp(-pow(r/.6,2.))*.18;gl_FragColor=vec4(uC*o*uK,1.);}' })); m.position.y = 0.02; m.renderOrder = 2; m.visible = false; scena.add(m); return m; });
 
@@ -110,7 +112,7 @@ export async function creaSfida({ MOVES, LOOK }) {
   const guarda = (a, x, z, subito) => { a.meta = Math.atan2(x - a.x, z - a.z); if (subito) { a.giro = a.meta; a.f.dir = sin(a.meta) >= 0 ? 1 : -1; impugna(a); } };
   /** La mano che colpisce è la destra per chi guarda a destra, la sinistra per chi è specchiato. */
   function impugna(a) { a.arma?.forEach((w, k) => { a.l.ossa['mano' + ((a.f.dir > 0) !== (k === 1) ? 'R' : 'L')].add(w.gruppo); w.gruppo.position.set(0, 0.1, 0.012); w.gruppo.rotation.set(w.lunga ? 0.12 : 0.42, 0, 0); }); }
-  function sgombera() { temi.svuota(); for (const a of attori) { a.arma?.forEach(liberaArma); a.l.preso = false; a.l.gruppo.visible = false; a.l.stato.uAcceso.value = 0; } attori = []; fx.scia.clear(); entrate.ferma(); palle.forEach((p) => { p.visible = false; }); oggetti.forEach(togli); numeri.replaceChildren(); vivi.length = 0; tEntrata = null; }
+  function sgombera() { riprende(null); presa = null; filo.aggiorna(null); temi.svuota(); for (const a of attori) { a.arma?.forEach(liberaArma); a.l.preso = false; a.l.gruppo.visible = false; a.l.stato.uAcceso.value = 0; } attori = []; fx.scia.clear(); entrate.ferma(); palle.forEach((p) => { p.visible = false; }); oggetti.forEach(togli); numeri.replaceChildren(); vivi.length = 0; tEntrata = null; }
 
   // ------------------------------------------------------------- scritte
   const esa = (c) => '#' + new THREE.Color(c).getHexString(), pulito = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -133,6 +135,8 @@ export async function creaSfida({ MOVES, LOOK }) {
   let ripresa = { chi: () => [], az: 0, el: 0.1, giu: 0, su: 2, bordo: 0.5, presa: 5, libero: 0.7 };
   /** Cambia inquadratura. `taglio` = stacco netto, altrimenti la camera ci va da sola. */
   const inquadra = (r, taglio = true) => { ripresa = { az: 0, el: 0.1, giu: 0, su: 2, presa: 5, libero: 0.7, minimo: 2.4, ...r }; ripresa.bordo = (r.bordo ?? 0.5) * (cam.aspect < 0.8 ? 0.72 : 1); if (taglio) { calcola(); occhio.copy(vai); mira.copy(vMira); } };
+  let cine = null, presa = null; // ripresa della leva { nome, dir, x, y, t, n } e chi tiene chi { a, b, nome }
+  const riprende = (c) => { cine = c; radiceDom.classList.toggle('cinema', !!c); };
   /** Dove mettersi perché tutti stiano nello schermo, che sia largo o alto e stretto. */
   function calcola() {
     const r = ripresa, L = r.chi(), kV = Math.tan((cam.fov / 2) * PI / 180), kH = kV * cam.aspect, az = r.az + (r.gira ?? 0) * (r.t ?? 0); if (!L.length) return;
@@ -144,7 +148,7 @@ export async function creaSfida({ MOVES, LOOK }) {
     vMira.copy(r3).multiplyScalar(am).addScaledVector(u3, bm + (r.alza ?? 0)).addScaledVector(o3, p0); vai.copy(vMira).addScaledVector(o3, D);
   }
   function regia(dt) {
-    ripresa.t = (ripresa.t ?? 0) + dt; calcola(); if (zoom > 0.02) { vai.lerp(fuoco, zoom * 0.22); vMira.lerp(fuoco, zoom * 0.35); }
+    ripresa.t = (ripresa.t ?? 0) + dt; if (cine) { const n = riprendi(cine, cam.aspect, vai, vMira); if (n !== cine.n) { cine.n = n; occhio.copy(vai); mira.copy(vMira); } } else calcola(); if (!cine && zoom > 0.02) { vai.lerp(fuoco, zoom * 0.22); vMira.lerp(fuoco, zoom * 0.35); }
     for (const k of ['x', 'y', 'z']) { occhio[k] = damp(occhio[k], vai[k], ripresa.presa, dt); mira[k] = damp(mira[k], vMira[k], ripresa.presa * 1.15, dt); }
     const s = scossa * scossa * 0.16; cam.position.set(occhio.x + sin(tempo * 71) * s + sin(tempo * 0.7) * 0.02, max(0.25, occhio.y + sin(tempo * 83 + 1) * s), occhio.z);
     cam.lookAt(mira.x + sin(tempo * 67) * s * 0.5, mira.y + sin(tempo * 59 + 2) * s * 0.5, mira.z); cam.rotateZ(sin(tempo * 53) * s * 0.05); cam.updateMatrixWorld();
@@ -162,10 +166,11 @@ export async function creaSfida({ MOVES, LOOK }) {
       f.presiId = a.presi; f.colpoId = a.colpi; f.resto = 0;
       let d = a.meta - a.giro; d = ((d + PI) % (2 * PI) + 2 * PI) % (2 * PI) - PI; a.giro += d * (1 - Math.exp(-14 * dt));
       const tr = fermo > 0 && f.stato === 'colpito' ? sin(tempo * 190) * 0.03 : 0; g.position.set(a.x + tr, a.y, a.z); g.rotation.y = a.giro;
-      const o = a.anim.passo(f, dt, a.forza); if (a.arma) { const m = f.dir > 0; o[(m ? I.manoR : I.manoL) + 12] = 1; if (a.arma[1]) o[(m ? I.manoL : I.manoR) + 12] = 1; a.arma.forEach((w) => { w.gruppo.visible = !a.forza; }); }
-      l.applica(o, I, dt, { x: 0, y: f.vy, z: f.vx * f.dir }); if (l.arnese) l.arnese.visible = !a.arma && f.stato === 'mossa' && !!MOSSE[f.mossa]?.arnese;
+      const o = a.anim.passo(f, dt, a.forza); if (a.arma) { const m = f.dir > 0; o[(m ? I.manoR : I.manoL) + 12] = 1; if (a.arma[1]) o[(m ? I.manoL : I.manoR) + 12] = 1; a.arma.forEach((w) => { w.gruppo.visible = !a.forza && !a.giu; }); }
+      a.posa = o; l.applica(o, I, dt, { x: 0, y: f.vy, z: f.vx * f.dir }); if (l.arnese) l.arnese.visible = !a.arma && f.stato === 'mossa' && !!MOSSE[f.mossa]?.arnese;
       a.lampo = damp(a.lampo, 0, 11, dt); l.stato.uAcceso.value = max(a.lampo, a.acceso, a.d.fusion ? 0.1 : 0); l.stato.uLampo.value.set(a.lampo > a.acceso ? 0xffffff : a.d.fusion && !a.acceso ? ORO : a.luce);
     });
+    if (presa) { const { a, b, nome } = presa, t = a.f.t, h = MOSSE[nome].leva.crac.at(-1)[0] + 14; intreccia(a, b, nome, t, a.f.dir < 0); filo.aggiorna(b.l, a.f.dir > 0 ? 'L' : 'R', lim(t / 8, 0, 1) * lim((h - t) / 10, 0, 1), tempo); } else filo.aggiorna(null);
     for (let i = attori.length; i < POSTI; i++) { tappeti[i].visible = fx.scudi[i].visible = false; fx.aure[i].update(vv.set(0, -50, 0), 0, 0, 0, 0, tempo, dt); }
     if (scia) { scia[0].l.gruppo.updateMatrixWorld(true); fx.scia.update([scia[1], scia[2]], scia[3], dt); } else fx.scia.update(null, 0, dt);
   }
@@ -215,11 +220,11 @@ export async function creaSfida({ MOVES, LOOK }) {
     if (out.dodge && !out.dmg) { suona('dodge', 0.8); f.stato = 'schivata'; f.tipo = 'posto'; f.t = 0; polvere(a, 8, { speed: 1.8, size: 0.5 }); numero(a, 'Schivata', 'info'); await dura(0.45); return; }
     if (out.immune && !out.dmg) { suona('shield'); a.scudo = 1; fx.scudi[a.i].material.uniforms.uBotta.value = 1; f.stato = 'guardia'; numero(a, 'Immune', 'info'); await dura(0.5); libero(a); return; }
     if (out.dmg || out.ko) {
-      const k = lim((out.dmg || 30) / 45, 0.45, 1.7); a.lampo = 0.6; a.colpi++; if (out.dmg) numero(a, '−' + Math.round(out.dmg), k > 1.1 ? 'danno forte' : 'danno'); botta(punto(a, 1.2), tinta, out.ko ? max(k, 1.2) : k, { x: vx, y: 0.15, z: vz });
-      const x0 = a.x, z0 = a.z, spinta = out.ko ? 1.9 : 0.25 + k * 0.3, x1 = lim(x0 + vx * spinta, cam.aspect < 0.8 ? -1 : -2.3, cam.aspect < 0.8 ? 1 : 2.3), z1 = lim(z0 + vz * spinta, -2.6, 2.3);
-      if (out.ko) {
-        suona('ko'); f.stato = 'colpito'; f.tipo = 'volo'; f.volo = 12; f.t = 0; f.stordito = 999; f.terra = false;
-        await dura(0.62, (q, r) => { a.x = x0 + (x1 - x0) * r; a.z = z0 + (z1 - z0) * r; a.y = sin(r * PI) * 1.15; }); a.y = 0; f.terra = true; f.stato = 'steso'; f.tipo = ''; polvere(a, 26, { speed: 4.2, size: 1.1 }); suona('bump'); trema(0.35); numero(a, 'K.O.', 'ko'); a.aura = 0; a.base = 0; await dura(0.35); return;
+      const k = lim((out.dmg || 30) / 45, a.giu ? 1.2 : 0.45, 1.7); a.lampo = 0.6; a.colpi++; if (out.dmg) numero(a, '−' + Math.round(out.dmg), k > 1.1 ? 'danno forte' : 'danno'); botta(punto(a, 1.2), tinta, out.ko ? max(k, 1.2) : k, { x: vx, y: 0.15, z: vz });
+      const x0 = a.x, z0 = a.z, spinta = out.ko ? 1.9 : a.giu ? 1.2 : 0.25 + k * 0.3, x1 = lim(x0 + vx * spinta, cam.aspect < 0.8 ? -1 : -2.3, cam.aspect < 0.8 ? 1 : 2.3), z1 = lim(z0 + vz * spinta, -2.6, 2.3);
+      if (out.ko || a.giu) { // dopo una leva si finisce a terra comunque
+        if (out.ko) suona('ko'); f.stato = 'colpito'; f.tipo = 'volo'; f.volo = 12; f.t = 0; f.stordito = 999; f.terra = false;
+        await dura(0.62, (q, r) => { a.x = x0 + (x1 - x0) * r; a.z = z0 + (z1 - z0) * r; a.y = sin(r * PI) * (out.ko ? 1.15 : 0.75); }); a.y = 0; f.terra = true; f.stato = 'steso'; f.tipo = ''; polvere(a, 26, { speed: 4.2, size: 1.1 }); suona('bump'); trema(0.35); if (out.ko) { numero(a, 'K.O.', 'ko'); a.aura = 0; a.base = 0; } await dura(0.35); return;
       }
       f.stato = 'colpito'; f.tipo = out.stun || k > 1.1 ? 'alto' : uno(['', 'basso']); f.volo = 0; f.t = 0; f.stordito = 20 + k * 12; a.dopo = out.stun ? 'stordito' : null; polvere(a, 6, { speed: 1.8, size: 0.6 }); fuori.push(dura(0.3, (q) => { a.x = x0 + (x1 - x0) * q; a.z = z0 + (z1 - z0) * q; }, svelta));
     }
@@ -295,7 +300,8 @@ export async function creaSfida({ MOVES, LOOK }) {
     const io = B ? [A, B] : [A], chi = T.length ? T : []; let V = io.filter((a) => a.mio).concat(chi.filter((a) => a.mio)), W = io.filter((a) => !a.mio).concat(chi.filter((a) => !a.mio)); if (!V.length || !W.length) { V = io; W = chi; }
     schiera(V, W); const forma = base && A.d.weapon ? uno(FIGURE_ARMI[A.d.weapon] ?? FIGURE_ARMI.jian) : null, kung = forma?.[2] ?? scegliMossa(A, M, spec, base), tinta = quieta(M.c ?? '#ffb347');
     if (S.confused) return scenaConfusa(A, spec);
-    if (B) await scenaCoppia(A, B, T, M, spec, tinta);
+    if (S.leva && base && T[0]?.out?.dmg && !spec.self?.dmg) await scenaLeva(A, T[0], spec);
+    else if (B) await scenaCoppia(A, B, T, M, spec, tinta);
     else {
       const titolo = base ? (forma?.[0] ?? MOSSE[kung].nome) : spec.label || spec.move, cinese = forma?.[1] ?? MOSSE[kung].cinese, vicino = VICINE.includes(M.anim) && T.length, lontano = LONTANE.includes(M.anim) && T.length;
       if (!base) await carica(A, M, spec, tinta, titolo, cinese); else { inquadra(larga({ presa: 6 })); nomeMossa(A, titolo, A.d.name, cinese, A.tinta); await dura(0.22); }
@@ -311,9 +317,10 @@ export async function creaSfida({ MOVES, LOOK }) {
   }
   /** I bianchi pieni abbagliano: si abbassano un poco. */
   const quieta = (c) => { const t = new THREE.Color(c), l = (t.r + t.g + t.b) / 3; return (l > 0.7 ? t.multiply(new THREE.Color(0.42, 0.55, 0.72)) : t).getHex(); };
-  const mazzo = [];
+  /** Ne pesca una a caso: prima di rivederne una si vedono tutte. */
+  const mazzo = [], mazzoLeve = [], pesca = (m, tutte) => { if (!m.length) m.push(...tutte); return m.splice(floor(random() * m.length), 1)[0]; };
   function scegliMossa(a, M, spec, base) {
-    if (base) { mazzo.length ||= mazzo.push(...FIGURE); return mazzo.splice(floor(random() * mazzo.length), 1)[0]; } // stile Chen: prima di rivederne una si vedono tutte
+    if (base) return pesca(mazzo, FIGURE); // stile Chen
     const k = DALLA_CARTA[spec.move]; if (k && !(VICINE.includes(M.anim) && !MOSSE[k].colpi.length)) return k;
     return uno(GESTI[M.anim] ?? GESTI.powerup);
   }
@@ -336,6 +343,26 @@ export async function creaSfida({ MOVES, LOOK }) {
       if (spec.finisher) { lento = 0.7; zoom = 1; } attesa = Promise.all(T.map((t, k) => dura(k * 0.08).then(() => { temi.colpito(spec.move, t); return reagisci(t, t.out, a, tinta); }))); temi.dopo(spec.move, a);
     } });
     inquadra(larga({ presa: 4 }), false); await Promise.all([attesa, dura(0.1).then(() => balza(a, x0, z0)), temi.ha(spec.move) && dura(0.85)]); temi.finisci(a); a.aura = 0;
+  }
+  /** Leva dello stile Chen, come in Smash: i due vanno al centro da soli, la ripresa stacca a ogni passaggio e la camera gira intorno. */
+  async function scenaLeva(a, b, spec) {
+    const nome = pesca(mazzoLeve, LEVE), m = MOSSE[nome], { crac, lui, gira, onda } = m.leva, h = m.colpi[0], L = hypot(b.x - a.x, b.z - a.z), via = max(0, L - 0.9), dir = a.f.dir;
+    guarda(a, b.x, b.z); inquadra(larga({ chi: () => [a, b], presa: 7 }), false); await va(a, a.x + (b.x - a.x) / L * via, a.z + (b.z - a.z) / L * via, 8.5);
+    attori.forEach((c) => { c.visibile = c === a || c === b; }); a.x = -0.39 * dir; a.z = b.z = 0; b.f.dir = -dir; b.giu = true; for (const [c, s] of [[a, 'leva'], [b, 'levato']]) { c.giro = c.meta = c.f.dir * PI / 2; c.f.stato = s; c.f.mossa = nome; c.f.t = 0; }
+    b.x = a.x + lui[0][1] * dir; presa = { a, b, nome }; riprende({ nome, dir, x: a.x, y: 0, t: 0, n: -1 });
+    nomeMossa(a, m.nome, a.d.name, m.cinese, ORO); suona('event'); suona('whoosh'); lampo(0.35); vibra(30); const fatti = new Set();
+    await dura(h.da / 60, (k) => {
+      const t = k * h.da; let j = 1; while (j < lui.length - 1 && lui[j][0] < t) j++; const [t0, x0, y0] = lui[j - 1], [t1, x1, y1] = lui[j], q = lim((t - t0) / (t1 - t0), 0, 1);
+      a.f.t = b.f.t = cine.t = t; b.x = a.x + (x0 + (x1 - x0) * q) * dir; b.y = y0 + (y1 - y0) * q;
+      for (const [q] of crac) if (t >= q && !fatti.has(q)) { // l'articolazione cede: lampo bianco, schegge d'oro e il secondo ideogramma
+        fatti.add(q); const p = b.l.ossa[dir < 0 ? 'manoR' : 'manoL'].getWorldPosition(V3(0, 0, 0)); p.z += 0.12; b.lampo = 0.7; fuoco.copy(p); colpoVisivo = 0.7; trema(0.35); lento = 0.16; suona('hit'); suona('crash', 0.5); vibra(25);
+        fx.lampi.burst(p, 0xffffff, 1.5); fx.schegge.burst(p, ORO, 26, 0.8); fx.onde.burst(p, ORO, { from: 0.05, to: 0.8, height: 0.5, duration: 0.4, dir: { x: dir, y: 0.2, z: 0.3 } }); segni.mostra(m.cinese[1], ORO, a.x + dir * 0.4, 1.5, -1.1, 2, 0.9, 0.8);
+      }
+    }, piena);
+    presa = null; b.y = 0; libero(b); if (gira) a.f.dir = -dir; a.f.stato = 'mossa'; a.presi++; a.f.t = h.a + 1;
+    for (const c of [a, b]) { c.giro = c.meta = c.f.dir * 1.25; c.anim.passo(c.f, 1); } // stacco netto: i giri fatti in aria non si srotolano
+    lampo(0.5); segni.mostra(m.cinese.at(-1), a.tinta, b.x, 1.6, -1.2, 2.6, 1, 0.9); if (onda) { fx.onde.burst(terra(b), a.tinta, { from: 0.4, to: 3.6, height: 0.9, duration: 0.55 }); polvere(b, 24, { speed: 5, size: 1.1 }); suona('crash', 0.7); } lento = spec.finisher ? 0.7 : 0.3;
+    await Promise.all([reagisci(b, b.out, a, a.tinta), dura((m.dura - h.a - 1) / 60, (k) => { a.f.t = h.a + 1 + (m.dura - h.a - 1) * k; }, piena), dura(0.55).then(() => { riprende(null); inquadra(larga({ bordo: 1.25 })); })]); libero(a);
   }
   async function scenaLontana(a, T, M, kung, tinta, spec) {
     const mx = T.reduce((s, t) => s + t.x / T.length, 0), mz = T.reduce((s, t) => s + t.z / T.length, 0); guarda(a, mx, mz); if (M.fx === 'bubble' && !spec.flags?.formula && M.t && !temi.ha(spec.move)) urla(M.t, 'piccolo'); let attesa = null; if (M.anim === 'dance') { const g0 = a.meta; dura(0.45, (k) => { a.giro = a.meta = g0 + k * PI * 2; }); }

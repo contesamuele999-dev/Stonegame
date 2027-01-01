@@ -6,6 +6,14 @@
 window.NOVITA = [
   {
     data: '2027-01-01',
+    titolo: 'Le leve Chen anche nelle sfide con le carte',
+    testo: [
+      'Una volta per turno, quando una tua carta senza armi usa Attacco, un cerchio si chiude sul bersaglio: tocca quando combacia e parte una leva dello stile Chen, con la ripresa che cambia e il 25% di danni in più. Se sbagli il momento resta l\'attacco normale.',
+      'Vale contro il computer, in due, online e nella Modalità Storia. Attenzione: ci prova anche il computer, e più è bravo più spesso ci riesce.',
+    ],
+  },
+  {
+    data: '2027-01-01',
     titolo: 'Leve Chen, colpi nuovi e telefono più fluido',
     testo: [
       'In Stone Temple Smash arrivano le leve dello stile Chen. Premi Presa da vicino (batte la guardia), aspetta che il cerchio si chiuda e premi un colpo: se il momento è giusto parte la leva, con la ripresa che cambia. Sono cinque, e con una direzione scegli quale. Dopo una parata perfetta basta un colpo subito. Chi è preso può liberarsi, ma solo nel primo istante.',

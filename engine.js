@@ -16,6 +16,7 @@
   // combattimento 2 (solo partite con opts.combat2: le vecchie e i replay restano identici)
   const FATIGUE_ROUND = 8;   // dal round 8 la fatica: +10% di danni a round, cumulativo
   const COMBO = 1.15;        // secondo colpo sullo stesso bersaglio nello stesso turno, da un'altra carta
+  const LEVA = 1.25;         // leva dello stile Chen: attacco base a mani nude riuscito a tempo, una prova per turno
   const QI_RATE = 0.3;       // Qi guadagnato per ogni PV perso dalla squadra
   const QI_MAX = 100;
 
@@ -1444,6 +1445,10 @@
     return acts;
   }
 
+  /** La carta può provare la leva con il suo attacco base? Una prova per turno, riuscita o no, e solo a mani nude. */
+  function levaPronta(g, u) { return !!g.combat2 && g.levaAt !== g.turnNo && !weaponOf(u); }
+
+  // a.leva: true = riuscita a tempo, false = mancata, assente = non provata (anche nei replay di prima)
   function doAction(g, a) {
     if (g.winner !== null) return false;
     if (a.effect) return playEffect(g, a);
@@ -1476,7 +1481,10 @@
       ev(g, { type: 'status', uid: u.uid, text: 'CONFUSO' });
     } else if (m.basic) {
       const w = weaponOf(u) || {};
-      attack(g, u, t, { basic: true, mul: w.twice || 1 });
+      const prova = a.leva !== undefined && levaPronta(g, u);
+      if (prova) g.levaAt = g.turnNo;
+      const leva = prova && a.leva === true;
+      if (attack(g, u, t, { basic: true, mul: leva ? LEVA : w.twice || 1 }) > 0 && leva) { log(g, `🥋 ${nm(u)} chiude la leva!`); ev(g, { type: 'status', uid: t.uid, text: 'LEVA' }); }
       if (w.twice && t.hp > 0 && u.hp > 0) attack(g, u, t, { basic: true, mul: w.twice });
       if (w.cleave && u.hp > 0) {
         const o = enemies(g, u.owner).filter(f => f !== t && !has(f, 'hidden'));
@@ -1630,6 +1638,7 @@
       if (v > bestV) { bestV = v; best = a; }
     }
     if (best && best.formula === undefined) best = Object.assign({}, best, { formula: Math.random() < (level === 'facile' ? 0.3 : 0.6) });
+    if (best && best.move === -1 && levaPronta(g, byUid(g, best.actor))) best = Object.assign({}, best, { leva: Math.random() < ({ facile: 0.2, difficile: 0.6 }[level] || 0.4) });
     return best;
   }
 
@@ -1694,7 +1703,7 @@
 
   const api = {
     K, TEAM_SIZE, FIELD_SIZE, BUDGET, RANKS, CARDS, CARD, BASIC,
-    createGame, legalActions, doAction, chooseAction, actorOptions, targetsFor, copyOptions, bottleMove, refMove,
+    createGame, legalActions, doAction, levaPronta, chooseAction, actorOptions, targetsFor, copyOptions, bottleMove, refMove,
     needsTarget, effAtk, effDef, team, enemies, field, byUid, cardOf, movesOf, isStunned, isNegative,
     teamCost, randomTeam, EVO, clone, canAct, passTurn, expectedHit, SWAP, SWAP_I, QI_MOVE, QI_MAX, qiReady, fatigue, FATIGUE_ROUND,
     SYNERGIES, synergiesFor, GYM_EVENTS, EVENT_EVERY, previewDamage, isMaster,
