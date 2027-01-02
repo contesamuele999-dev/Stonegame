@@ -484,6 +484,8 @@
       <div class="eyebrow">Tutte le carte sbloccate</div>${yn('allUnlocked')}
       <p class="hint" style="text-align:left">Utile per le serate in palestra: tutti possono usare tutte le carte subito.</p>
       <button class="btn ghost" data-act="replay-tutorial">Rifai il tutorial</button>
+      <button class="btn ghost" data-act="segnala">Segnala un problema</button>
+      <p class="hint" style="text-align:left">Prepara un messaggio con i dati del telefono e gli ultimi errori. A chi mandarlo lo scegli tu.</p>
       <button class="btn ghost" data-act="reset-progress">Azzera progressi (carte, torneo)</button>
     </div>`;
   }
@@ -2315,6 +2317,7 @@
       case 'mode': A.mode = v; go('setup'); break;
       case 'storia': if (window.Storia) { A.screen = 'storia'; render(); Storia.open(); } break;
       case 'smash': openSmash(); break;
+      case 'segnala': Segnala().then(toastQuick); break;
       case 'level': A.level = v; store('level', v); saveNames(); render(); break;
       case 'set': {
         const key = el.dataset.k;

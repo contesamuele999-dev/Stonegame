@@ -5,6 +5,18 @@
  */
 window.NOVITA = [
   {
+    data: '2027-01-02',
+    titolo: 'Smash: allenamento, Scala dei Maestri e via libera a tutti i telefoni',
+    testo: [
+      'Su alcuni telefoni Stone Temple Smash restava fermo su "Gira il telefono" anche dopo averlo girato. Ora il gioco si apre già in orizzontale: basta girare il telefono, anche con la rotazione automatica bloccata.',
+      'Allenamento: sette prove per imparare levetta, colpi, guardia, presa e leve, con il pulsante giusto che si illumina. Lo trovi tra le modalità di Smash.',
+      'Scala dei Maestri: otto avversari uno più forte dell\'altro, in quattro arene, con il Maestro in cima. Se perdi riprovi lo stesso incontro, e ogni Scala vinta resta segnata.',
+      'Pulsanti di Smash più grandi o spostati a sinistra: si scelgono in "Mosse e comandi".',
+      'Qualcosa non va? In Impostazioni c\'è "Segnala un problema": prepara un messaggio con i dati utili, da mandare a chi vuoi.',
+      'Sistemati anche due blocchi di Smash: il gioco che si fermava cambiando arena dopo un incontro, e "Ricomincia" in pausa che non ripartiva.',
+    ],
+  },
+  {
     data: '2027-01-01',
     titolo: 'Musiche nuove, comandi più precisi, colpi che toccano',
     testo: [

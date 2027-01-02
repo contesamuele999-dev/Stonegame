@@ -9,6 +9,7 @@ const PAD = { 0: 'salto', 2: 'leggero', 3: 'forte', 1: 'speciale', 4: 'guardia',
 export const LEGENDA = {
   solo: [['Muoviti', 'W A S D o frecce'], ['Salto', 'Spazio'], ['Leggero', 'J (o F)'], ['Forte', 'K (o G): tieni premuto per caricare'], ['Speciale', 'L (o H)'], ['Guardia', 'I o Maiusc: con una direzione schivi'], ['Presa', 'U (o E, o guardia + leggero)']],
   due: [['Giocatore 1', 'W A S D · Spazio salta · F leggero · G forte · H speciale · R guardia · E presa'], ['Giocatore 2', 'Frecce · Maiusc destro salta · K leggero · L forte · Ò speciale · O guardia · P presa (o tastierino 0 1 2 3 Invio +)']],
+  tocco: [['Muoviti', 'Levetta'], ['Salto', 'Premi ancora in aria per il secondo salto'], ['Leggero', 'Più volte di fila fa una sequenza'], ['Forte', 'Tieni premuto per caricare'], ['Speciale', 'Con la levetta di lato, su o giù cambia mossa'], ['Guardia', 'Con una direzione schivi'], ['Presa', 'Poi premi un colpo quando il cerchio si chiude']],
   pad: [['Joystick', 'A salta · X leggero · Y forte · B speciale · dorsali guardia, quello in alto a destra presa']],
 };
 /** Tasti da mostrare a schermo: un gruppo per giocatore, coppie [tasto, azione]. */
@@ -48,9 +49,11 @@ export function creaComandi(radice, { pausa, conferma }) {
   radice.append(tocco);
   const area = tocco.querySelector('.sm-leva'), base = area.firstElementChild, pomello = base.firstElementChild, leva = { x: 0, y: 0, id: null, ox: 0, oy: 0, sx: 0, sy: 0 };
   const posa = () => { base.style.left = leva.ox - leva.sx + 'px'; base.style.top = leva.oy - leva.sy + 'px'; };
+  /** Dito sullo schermo -> punto nel gioco: con lo schermo coricato gli assi sono girati di un quarto. */
+  const punto = (e) => (radice.classList.contains('coricato') ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY]);
   /** Oltre il bordo la base segue il pollice: per tornare indietro basta un cenno, non tutta la strada fatta. */
-  const muovi = (e) => { const R = 56; let dx = e.clientX - leva.ox, dy = e.clientY - leva.oy; const d = Math.hypot(dx, dy); if (d > R) { const k = 1 - R / d; leva.ox += dx * k; leva.oy += dy * k; dx *= R / d; dy *= R / d; posa(); } [leva.x, leva.y] = levetta(dx, dy, R); pomello.style.transform = `translate(${dx}px,${dy}px)`; };
-  area.addEventListener('pointerdown', (e) => { if (leva.id !== null) return; e.preventDefault(); leva.id = e.pointerId; area.setPointerCapture(e.pointerId); const r = area.getBoundingClientRect(); leva.ox = e.clientX; leva.oy = e.clientY; leva.sx = r.left; leva.sy = r.top; base.style.bottom = 'auto'; posa(); muovi(e); });
+  const muovi = (e) => { const R = 56; const [px, py] = punto(e); let dx = px - leva.ox, dy = py - leva.oy; const d = Math.hypot(dx, dy); if (d > R) { const k = 1 - R / d; leva.ox += dx * k; leva.oy += dy * k; dx *= R / d; dy *= R / d; posa(); } [leva.x, leva.y] = levetta(dx, dy, R); pomello.style.transform = `translate(${dx}px,${dy}px)`; };
+  area.addEventListener('pointerdown', (e) => { if (leva.id !== null) return; e.preventDefault(); leva.id = e.pointerId; area.setPointerCapture(e.pointerId); [leva.ox, leva.oy] = punto(e); leva.sx = area.offsetLeft; leva.sy = area.offsetTop; base.style.bottom = 'auto'; posa(); muovi(e); });
   area.addEventListener('pointermove', (e) => { if (e.pointerId === leva.id) muovi(e); });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) area.addEventListener(t, (e) => { if (e.pointerId !== leva.id) return; leva.id = null; leva.x = leva.y = 0; pomello.style.transform = ''; });
   for (const b of tocco.querySelectorAll('button')) {
@@ -62,6 +65,8 @@ export function creaComandi(radice, { pausa, conferma }) {
 
   return {
     conTocco, azzera,
+    /** Fa pulsare un pulsante, o la levetta con 'leva'. Senza niente smette. */
+    indica(a) { base.classList.toggle('guida', a === 'leva'); for (const b of tocco.querySelectorAll('button')) b.classList.toggle('guida', b.dataset.a === a); },
     /** Da chiamare quando comincia o finisce il controllo dei lottatori. */
     accendi(si, quanti = umani) { umani = quanti; attivo = si; azzera(); tocco.hidden = !(si && conTocco); },
     /** Una volta per fotogramma: i joystick non mandano eventi. Se uno si stacca, resta la tastiera. */

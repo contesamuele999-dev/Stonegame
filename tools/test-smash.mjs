@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { COMANDI, EFFETTI, LEVE, MOSSE, PALCO, PRESA, REG, SCHEDE, SERIE, comandiIA, creaPartita, faiLeva, forzaVolo, passo } from '../smash/regole.js';
 import { levetta } from '../smash/comandi.js';
 import { codifica, creaDuello, decodifica } from '../smash/rete.js';
+import { GRADINI, LEZIONI, SCENDI, comandiMaestro, creaAllenamento, creaScala, daFare, leggiScala, livelloDi, luogoDi, rivale, sali, segui } from '../smash/percorsi.js';
 
 const prove = [];
 const prova = (nome, f) => prove.push([nome, f]);
@@ -330,6 +331,56 @@ prova('rete: messaggi sbagliati non rompono niente', () => {
   const d = creaDuello({ io: 1, partita: creaPartita({ lottatori: ['samuele', 'chen'] }), manda: () => {} });
   for (const m of [{}, { t: 'c' }, { t: 'c', n: 1e9, c: [0, 1], a: 0 }, { t: 'c', n: 5, c: [0, -3], a: 0 }, { t: 'c', n: 5, c: [0, 1e9], a: 0 }, { t: 'c', n: 5, c: 'ciao', a: 0 }, { t: 'c', n: 4, c: [3, 40], a: 0 }, { t: 'stato', k: 0, s: { lottatori: [{ x: '<b>' }, { __proto__: { a: 1 } }] } }, { t: 'stato', k: 0, s: { lottatori: 5 } }]) d.ricevi(m);
   assert.ok(d.attesa); assert.ok(d.p.lottatori.every((f) => Number.isFinite(f.x)));
+});
+
+// ---- allenamento e scala
+/** Un allievo che fa quello che dice la lezione. */
+function allievo(s, p) {
+  const f = p.lottatori[0], g = p.lottatori[1], dx = g.x - f.x, t = p.t % 60, vicino = Math.abs(dx) < 1.1, va = { x: Math.sign(dx) };
+  if (f.stato === 'tiene') return f.t === PRESA.da + 3 ? { leggero: true } : {};
+  if (daFare(s, p) === SCENDI) return { y: t < 30 ? -1 : 0 };
+  switch (LEZIONI[s.n]?.guida) {
+    case 'leva': return { x: p.t % 80 < 40 ? -1 : 1 };
+    case 'salto': return t === 0 || t === 16 ? { salto: true, saltoTenuto: true } : {};
+    case 'leggero': return !vicino ? va : t === 0 ? { leggero: true } : {};
+    case 'forte': return !vicino ? va : t === 0 ? { forte: true } : {};
+    case 'speciale': return t === 0 ? { speciale: true } : {};
+    case 'guardia': return { guardia: true };
+    case 'presa': return !vicino ? va : t === 0 ? { leggero: true, guardia: true } : {};
+    default: return {};
+  }
+}
+prova('allenamento: chi segue le istruzioni arriva in fondo, con ogni lottatore', () => {
+  for (const id of Object.keys(SCHEDE)) {
+    const p = creaPartita({ lottatori: [id, id === 'samuele' ? 'chen' : 'samuele'], vite: 99, seme: 3 }), s = creaAllenamento(); let fine = false, k = 0;
+    for (; k < 60 * 120 && !fine; k++) { const c = [allievo(s, p), comandiMaestro(s, p)]; fine = segui(s, p, passo(p, c)) === 'fine'; }
+    assert.ok(fine, `${id} fermo alla lezione ${s.n + 1}`);
+  }
+});
+prova('allenamento: da ogni tettoia si scende seguendo la lavagna', () => {
+  PALCO.appoggi.forEach((q, n) => {
+    const p = creaPartita({ lottatori: ['chen', 'samuele'], vite: 99, seme: 5 }), s = creaAllenamento(), [a] = p.lottatori; s.n = 2; Object.assign(a, { x: q.x, y: q.y, appoggio: n });
+    passo(p, [{}, {}]); assert.equal(daFare(s, p), SCENDI);
+    for (let k = 0; k < 240; k++) passo(p, [daFare(s, p) === SCENDI && k % 40 < 20 ? { x: 0, y: -1 } : {}, comandiMaestro(s, p)]);
+    assert.equal(a.y, 0, `tettoia ${n}`); assert.equal(daFare(s, p), LEZIONI[2]);
+  });
+});
+prova('allenamento: senza fare niente non si va avanti', () => {
+  const p = creaPartita({ lottatori: ['chen', 'samuele'], vite: 99, seme: 3 }), s = creaAllenamento();
+  for (let k = 0; k < 1800; k++) assert.equal(segui(s, p, passo(p, [{}, comandiMaestro(s, p)])), '');
+  assert.equal(s.n, 0);
+});
+prova('scala: otto avversari diversi, mai sé stessi, il Maestro in cima', () => {
+  for (let n = 0; n < 50; n++) {
+    const s = creaScala(); assert.equal(new Set(s.lista).size, GRADINI); assert.equal(s.lista.at(-1), 'samuele');
+    for (const io of Object.keys(SCHEDE)) for (let k = 0; k < GRADINI; k++) assert.notEqual(rivale(s, io, k), io);
+  }
+  assert.deepEqual([0, 2, 7].map(livelloDi), ['facile', 'normale', 'difficile']); assert.equal(luogoDi(GRADINI - 1), 'tempio');
+});
+prova('scala: si sale vincendo, in cima si guadagna un titolo e si ricomincia', () => {
+  let s = creaScala(); for (let k = 1; k < GRADINI; k++) { s = sali(s); assert.equal(s.passo, k); }
+  s = sali(s); assert.equal(s.passo, 0); assert.equal(s.titoli, 1); assert.deepEqual(leggiScala(JSON.parse(JSON.stringify(s))), s);
+  for (const rotta of [undefined, null, {}, { lista: ['x'] }, { ...s, passo: 8 }, { ...s, passo: -1 }, { ...s, lista: s.lista.with(0, 'toString') }]) assert.equal(leggiScala(rotta).passo, 0);
 });
 
 let rotte = 0;

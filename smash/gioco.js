@@ -10,6 +10,7 @@ import { creaFilo, creaTocco, inquadra, intreccia, puntaDi } from './leve.js';
 import { PUNTE, lettere, misuraArti, pennellata, scudo } from './comune.js';
 import { ALTRI } from './schede.js';
 import { creaComandi, LEGENDA, TASTI_VISTI } from './comandi.js';
+import { GRADINI, LEZIONI, MAESTRO, VICE, comandiMaestro, creaAllenamento, daFare, creaScala, leggiScala, livelloDi, luogoDi, rivale, sali, segui } from './percorsi.js';
 import { creaDuello } from './rete.js';
 import { LEGGERO } from './motore/quality.js';
 import { createPipeline } from './motore/render-pipeline.js';
@@ -34,42 +35,50 @@ export const prova = () => aperto?.prova;
 export async function apri({ chiudi }) {
   if (aperto) return aperto;
   const radice = document.createElement('div'); radice.className = 'sm'; radice.setAttribute('role', 'dialog'); radice.setAttribute('aria-label', 'Stone Temple Smash');
-  radice.innerHTML = `<canvas></canvas><div class="sm-etichette"></div><div class="sm-hud" hidden></div><div class="sm-grido" aria-live="polite"></div><div class="sm-mosse" aria-hidden="true"></div><div class="sm-mosse destra" aria-hidden="true"></div><div class="sm-carta" aria-hidden="true"></div><div class="sm-tempo" aria-hidden="true" hidden><i></i><em></em><b></b></div><p class="sm-salta" hidden></p><div class="sm-attesa" role="status" hidden>Cambio arena…</div><div class="sm-aiuto" hidden></div><div class="sm-attesa sm-linea" role="status" hidden></div>
-    <button type="button" class="sm-pausa" data-s="pausa" aria-label="Pausa" hidden>Ⅱ</button><div class="sm-pannello"><div class="sm-carico"><b>Stone Temple Smash</b><span lang="zh">石廟功夫</span><i><em></em></i><p>Preparo il campo…</p></div></div>
-    <div class="sm-gira"><b>Gira il telefono</b><p>Il combattimento si gioca in orizzontale.</p><button type="button" class="sm-b" data-s="esci">Torna al menu</button></div>`;
+  radice.innerHTML = `<canvas></canvas><div class="sm-etichette"></div><div class="sm-hud" hidden></div><div class="sm-grido" aria-live="polite"></div><div class="sm-mosse" aria-hidden="true"></div><div class="sm-mosse destra" aria-hidden="true"></div><div class="sm-carta" aria-hidden="true"></div><div class="sm-tempo" aria-hidden="true" hidden><i></i><em></em><b></b></div><p class="sm-salta" hidden></p><div class="sm-attesa" role="status" hidden>Cambio arena…</div><div class="sm-aiuto" hidden></div><div class="sm-lezione" role="status" hidden></div><div class="sm-attesa sm-linea" role="status" hidden></div>
+    <button type="button" class="sm-pausa" data-s="pausa" aria-label="Pausa" hidden>Ⅱ</button><div class="sm-pannello"><div class="sm-carico"><b>Stone Temple Smash</b><span lang="zh">石廟功夫</span><i><em></em></i><p>Preparo il campo…</p></div></div>`;
   const stile = document.createElement('link'); stile.rel = 'stylesheet'; stile.href = new URL('./smash.css', import.meta.url).href;
   const pronto = new Promise((ok) => { stile.onload = stile.onerror = ok; });
+  // Non tutti gli schermi girano col telefono (app installata, rotazione bloccata): finché restano in verticale si disegna già coricato.
+  const verticale = matchMedia('(orientation: portrait) and (pointer: coarse)'), corica = () => radice.classList.toggle('coricato', verticale.matches);
+  corica(); verticale.addEventListener('change', corica);
   document.head.append(stile); document.body.append(radice); document.body.classList.add('st-open');
   radice.style.setProperty('--pennello', pennellata());
-  const $ = (s) => radice.querySelector(s), colonne = radice.querySelectorAll('.sm-mosse'), salta = radice.querySelector('.sm-salta'), tela = $('canvas'), pann = $('.sm-pannello'), hud = $('.sm-hud'), grido = $('.sm-grido'), carta = $('.sm-carta'), etich = $('.sm-etichette'), aiuto = $('.sm-aiuto'), cerchio = $('.sm-tempo');
+  const $ = (s) => radice.querySelector(s), colonne = radice.querySelectorAll('.sm-mosse'), salta = radice.querySelector('.sm-salta'), tela = $('canvas'), pann = $('.sm-pannello'), hud = $('.sm-hud'), grido = $('.sm-grido'), carta = $('.sm-carta'), etich = $('.sm-etichette'), aiuto = $('.sm-aiuto'), cerchio = $('.sm-tempo'), lavagna = $('.sm-lezione');
   const barra = (k) => { const e = $('.sm-carico em'); if (e) e.style.transform = `scaleX(${k})`; };
-  const pref = { modo: 'cpu', livello: 'normale', squadra: [], quanti: 2, arena: 'tempio' }, TUTTI = Object.keys(SCHEDE);
+  const pref = { modo: 'cpu', livello: 'normale', squadra: [], quanti: 2, arena: 'tempio', pulsanti: 'normali', mano: 'destra' }, TUTTI = Object.keys(SCHEDE);
   try { Object.assign(pref, JSON.parse(localStorage.getItem('stt_smash') || '{}')); } catch { /* preferenze illeggibili: si riparte da quelle di base */ }
   pref.squadra = [...new Set([...[pref.squadra].flat(), ...TUTTI])].filter((id) => SCHEDE[id]).slice(0, 4); // un posto a testa, mai due volte la stessa persona
-  if (![2, 3, 4].includes(pref.quanti)) pref.quanti = 2; if (!LIVELLI.includes(pref.livello)) pref.livello = 'normale'; if (!ARENE[pref.arena]) pref.arena = 'tempio';
+  if (![2, 3, 4].includes(pref.quanti)) pref.quanti = 2; if (!LIVELLI.includes(pref.livello)) pref.livello = 'normale'; if (!ARENE[pref.arena]) pref.arena = 'tempio'; pref.scala = leggiScala(pref.scala);
+  const salva = () => { try { localStorage.setItem('stt_smash', JSON.stringify(pref)); } catch { /* memoria piena o vietata: pazienza */ } };
+  const applicaTasti = () => { radice.classList.toggle('grandi', pref.pulsanti === 'grandi'); radice.classList.toggle('mancino', pref.mano === 'sinistra'); }; applicaTasti();
   // in rete si è sempre in due: chi crea la partita sta a sinistra. `rete` dura quanto il collegamento, `duello` quanto un incontro.
   let rete = null, duello = null, menuAperto = false, fermoDa = 0;
-  const inRete = () => pref.modo === 'rete', quanti = () => (inRete() ? 2 : pref.quanti);
-  const squadra = () => { if (!inRete()) return pref.squadra.slice(0, pref.quanti); const s = [pref.squadra[0], rete?.altro?.id ?? pref.squadra[1]]; return rete?.io ? s.reverse() : s; };
+  const inRete = () => pref.modo === 'rete', inScala = () => pref.modo === 'scala', inProva = () => pref.modo === 'prova', fissi = () => inRete() || inScala() || inProva(), quanti = () => (fissi() ? 2 : pref.quanti);
+  // la Scala e l'allenamento scelgono da soli avversario, luogo e difficoltà, senza toccare le preferenze
+  const luogo = () => (inScala() ? luogoDi(pref.scala.passo) : pref.arena), livello = () => (inScala() ? livelloDi(pref.scala.passo) : pref.livello);
+  let allena = null, salito = ''; // allenamento in corso; com'è andato l'ultimo gradino: '', 'su' o 'cima'
+  const squadra = () => { const io = pref.squadra[0]; if (inScala()) return [io, rivale(pref.scala, io)]; if (inProva()) return [io, io === MAESTRO ? VICE : MAESTRO]; if (!inRete()) return pref.squadra.slice(0, pref.quanti); const s = [pref.squadra[0], rete?.altro?.id ?? pref.squadra[1]]; return rete?.io ? s.reverse() : s; };
 
   let chiuso = false, raf = 0, renderer, pipeline, arena, comandi, scena = new THREE.Scene(), attori = {}, posto = 0, PASSO = 2.9, INTRO = 7.3, entrate, segni, temi;
   const FERMI = 1.4; // dopo le entrate: tutti ai loro posti, poi si comincia
   const libera = () => {
-    if (chiuso) return; chiuso = true; aperto = null; chiudiRete(); cancelAnimationFrame(raf); comandi?.libera(); document.removeEventListener('visibilitychange', nascosto); document.removeEventListener('keydown', saltaTasto); entrate?.libera(); temi?.libera();
+    if (chiuso) return; chiuso = true; aperto = null; chiudiRete(); cancelAnimationFrame(raf); comandi?.libera(); document.removeEventListener('visibilitychange', nascosto); verticale.removeEventListener('change', corica); document.removeEventListener('keydown', saltaTasto); entrate?.libera(); temi?.libera();
     for (const l of Object.values(attori)) liberaLottatore(l); arena?.libera(); pipeline?.composer.passes.forEach((p) => p.dispose?.()); pipeline?.composer.dispose();
     scena.traverse((o) => { o.geometry?.dispose(); for (const m of [o.material ?? []].flat()) m.dispose(); }); renderer?.dispose(); renderer?.forceContextLoss();
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     radice.remove(); stile.remove(); document.body.classList.remove('st-open');
   };
   const esci = () => { libera(); chiudi(); };
-  const errore = (testo) => { pann.hidden = false; pann.innerHTML = `<div class="sm-carico"><b>Non si apre</b><p>${testo}</p><button type="button" class="sm-b sm-primario" data-s="esci">Torna al menu</button></div>`; };
+  const errore = (testo) => { pann.hidden = false; pann.innerHTML = `<div class="sm-carico"><b>Non si apre</b><p>${testo}</p><button type="button" class="sm-b sm-primario" data-s="esci">Torna al menu</button>${tastoSegnala()}</div>`; };
+  const tastoSegnala = () => (window.Segnala ? '<button type="button" class="sm-b" data-s="segnala">Segnala un problema</button>' : '');
   const nascosto = () => { if (document.hidden && stato === 'gara' && !duello) pausa(); };
   const LARGO = 1.75; // distanza tra i lottatori nella schermata di scelta
   let stato = 'carico', primaPausa = 'gara';
 
   radice.addEventListener('click', (e) => { const b = e.target.closest('[data-s]'); if (b) { suona(VOCI[b.dataset.s] ?? 'tap'); azioni[b.dataset.s]?.(b.dataset.v, b); } else saltaEntrate(); });
   /** Tocco, Invio o spazio: si va dritti al combattimento. */
-  const saltaEntrate = () => { if (stato === 'intro' && tScena < INTRO - FERMI) tScena = INTRO - FERMI; }, saltaTasto = (e) => { if (!e.repeat && (e.code === 'Enter' || e.code === 'Space')) saltaEntrate(); };
+  const saltaEntrate = () => { if (stato === 'intro' && tScena < INTRO - FERMI) tScena = INTRO - FERMI - 0.001; /* un soffio prima: ciò che chiude le entrate deve ancora succedere */ }, saltaTasto = (e) => { if (!e.repeat && (e.code === 'Enter' || e.code === 'Space')) saltaEntrate(); };
   document.addEventListener('keydown', saltaTasto);
   aperto = {
     /** Tasto "indietro": in partita mette in pausa, altrimenti si esce. Vero se si resta qui. */
@@ -79,9 +88,14 @@ export async function apri({ chiudi }) {
   const VOCI = { chi: 'scegli', combatti: 'conferma', pronto: 'conferma', esci: 'indietro', menu: 'indietro', chiudiMosse: 'indietro', lascia: 'indietro', mosse: 'foglio', pausa: 'foglio', riprendi: 'foglio' }, sipario = (subito) => window.sipario?.(radice, subito);
   const azioni = {
     esci, pausa: () => pausa(), riprendi: () => riprendi(), combatti: () => combatti(), rivincita: () => (partita?.io === undefined ? cala() : diPronto(true)), menu: () => { sipario(true); if (rete && stato !== 'fine') chiudiRete(); scelta(); }, mosse: () => elencoMosse(),
-    modo: (v) => { if (v === pref.modo) return; if (v !== 'rete') chiudiRete(); pref.modo = v; posto = 0; disponi(); scelta(); }, livello: (v) => { pref.livello = v; scelta(); }, posto: (v) => { if (!inRete()) { posto = +v; scelta(); } }, arena: (v) => { if (rete?.io || rete?.pronto) return; pref.arena = v; dici(); scelta(); cambiaArena(); },
+    modo: (v) => { if (v === pref.modo) return; if (v !== 'rete') chiudiRete(); else schermoPieno(); /* così anche la tastiera del codice esce dritta */ pref.modo = v; posto = 0; disponi(); scelta(); cambiaArena().catch(intoppo); }, livello: (v) => { pref.livello = v; scelta(); }, posto: (v) => { if (!fissi()) { posto = +v; scelta(); } }, arena: (v) => { if (rete?.io || rete?.pronto) return; pref.arena = v; dici(); scelta(); cambiaArena(); },
     quanti: (v) => { pref.quanti = +v; posto = min(posto, pref.quanti - 1); disponi(); scelta(); }, crea: () => collega(), entra: () => collega(rete?.scritto ?? ''), lascia: () => { chiudiRete(); posto = 0; disponi(); scelta(); }, pronto: () => diPronto(true), aspetta: () => diPronto(false), copia: (_, b) => navigator.clipboard?.writeText(rete.codice).then(() => { b.textContent = 'Copiato'; }, () => {}),
-    chi: (v) => { if (inRete()) { if (v !== rete?.altro?.id && !rete?.pronto) scegliMio(v); return; } const s = pref.squadra, k = s.indexOf(v); if (k >= 0) s[k] = s[posto]; s[posto] = v; disponi(); scelta(); }, chiudiMosse: () => (primaMosse === 'pausa' ? menuPausa() : scelta()),
+    chi: (v) => { if (inRete()) { if (v !== rete?.altro?.id && !rete?.pronto) scegliMio(v); return; } const s = pref.squadra, k = s.indexOf(v); if (k >= 0) s[k] = s[posto]; s[posto] = v; disponi(); scelta(); }, segnala: (_, b) => window.Segnala().then((t) => { b.textContent = t; }),
+    pulsanti: (v) => { pref.pulsanti = v; applicaTasti(); salva(); elencoMosse(); }, mano: (v) => { pref.mano = v; applicaTasti(); salva(); elencoMosse(); },
+    allenati: () => { pref.allenato = true; azioni.modo('prova'); scelta(); combatti(); }, sogia: () => { pref.allenato = true; scelta(); },
+    prossimo: () => { sipario(true); scelta(); cambiaArena().catch(intoppo); combatti(); }, azzera: () => { pref.scala = creaScala(random, pref.scala.titoli); disponi(); scelta(); cambiaArena().catch(intoppo); },
+    vai: (v) => { sipario(true); azioni.modo(v); scelta(); },
+    chiudiMosse: () => (primaMosse === 'pausa' ? menuPausa() : scelta()),
   };
 
   await pronto;
@@ -112,10 +126,10 @@ export async function apri({ chiudi }) {
   const preparaMosse = (id) => { temi.prepara(mosseDi(id).map((m) => m.nome)); segni.prepara([ENTRATE[id].segno, ...mosseDi(id).map((m) => m.cinese[0])], renderer); };
   let arenaPronta = null, lavoroArena = null;
   /** Porta in scena il luogo scelto. Se nel frattempo si cambia idea, vince l'ultima scelta. */
-  const cambiaArena = () => (lavoroArena ??= (async () => {
+  const cambiaArena = () => (!lavoroArena && arenaPronta === luogo() ? Promise.resolve() : lavoroArena ??= (async () => { // arena già pronta: niente lavoro, altrimenti il `finally` finirebbe prima di assegnarlo e resterebbe occupato per sempre
     try {
-      while (!chiuso && arenaPronta !== pref.arena) {
-        const id = pref.arena; $('.sm-attesa').hidden = false; await new Promise((ok) => setTimeout(ok, 40));
+      while (!chiuso && arenaPronta !== luogo()) {
+        const id = luogo(); $('.sm-attesa').hidden = false; await new Promise((ok) => setTimeout(ok, 40));
         arena?.libera(); arena = null; arenaPronta = null; arena = await creaArena({ scene: scena, renderer, pipeline, leggera, id }); arenaPronta = id; if (chiuso) { arena.libera(); return; }
         await pipeline.compila();
       }
@@ -147,22 +161,25 @@ export async function apri({ chiudi }) {
   // ------------------------------------------------------------- schermate
   const mostra = (html, classe) => { pann.hidden = false; pann.className = 'sm-pannello ' + classe; pann.innerHTML = html; pann.querySelector('.sm-primario')?.focus({ preventScroll: true }); };
   const gruppo = (nome, chiave, voci) => `<div class="sm-gruppo" role="group" aria-label="${nome}">${voci.map(([v, t]) => `<button type="button" class="${pref[chiave] === v ? 'si' : ''}" aria-pressed="${pref[chiave] === v}" data-s="${chiave}" data-v="${v}">${t}</button>`).join('')}</div>`;
-  const umani = () => (pref.modo === 'due' && !comandi.conTocco ? 2 : 1), chiGioca = (i) => (inRete() ? (i === (rete?.io ?? 0) ? 'Tu' : rete?.altro?.nome ?? 'Avversario') : umani() === 2 && i < 2 ? `Giocatore ${i + 1}` : i ? 'Computer' : 'Tu');
+  const umani = () => (pref.modo === 'due' && !comandi.conTocco ? 2 : 1), chiGioca = (i) => (inRete() ? (i === (rete?.io ?? 0) ? 'Tu' : rete?.altro?.nome ?? 'Avversario') : umani() === 2 && i < 2 ? `Giocatore ${i + 1}` : !i ? 'Tu' : inScala() ? `Incontro ${pref.scala.passo + 1} di ${GRADINI}` : inProva() ? 'Chi ti allena' : 'Computer');
   const targa = (id, i) => `<button type="button" class="sm-targa g${i}${i === posto ? ' si' : ''}" aria-pressed="${i === posto}" data-s="posto" data-v="${i}"><small>${chiGioca(i)}</small><b>${SCHEDE[id].nome}</b><span>${TITOLI[id]}</span><span class="sm-forza"><i style="--k:${SCHEDE[id].atk / 100}">Forza ${SCHEDE[id].atk}</i><i style="--k:${SCHEDE[id].def / 100}">Resistenza ${SCHEDE[id].def}</i></span></button>`;
   const tasti = (due) => TASTI_VISTI[due ? 'due' : 'solo'].map((g, i) => `<div class="sm-tastiera g${i}">${g.map(([k, a]) => `<span><kbd>${k}</kbd>${a}</span>`).join('')}</div>`).join('');
+  /** Al posto delle arene: gli avversari della Scala, oppure cosa succede in allenamento. */
+  const percorso = () => { const s = pref.scala, io = pref.squadra[0]; return inProva() ? '<span class="sm-nota">Sette prove per imparare i comandi. Qui nessuno perde vite.</span>' : `<div class="sm-scala"><span class="sm-nota">${ { facile: 'Facile', normale: 'Normale', difficile: 'Difficile' }[livello()]}, ${ARENE[luogo()].nome}${s.titoli ? `. Scale vinte: ${s.titoli}` : ''}</span><ol>${s.lista.map((_, n) => { const id = rivale(s, io, n); return `<li class="${n < s.passo ? 'vinto' : n === s.passo ? 'ora' : ''}"><img src="img/volti/${id}.jpg" alt="${SCHEDE[id].nome}${n < s.passo ? ', battuto' : ''}"></li>`; }).join('')}</ol></div>`; };
+  const invito = () => mostra('<div class="sm-menu"><h2>Prima volta?</h2><p>In due minuti provi levetta, colpi, guardia e leve. Lo ritrovi quando vuoi alla voce Allenamento.</p><button type="button" class="sm-b sm-primario" data-s="allenati">Fai l\'allenamento</button><button type="button" class="sm-b" data-s="sogia">So già giocare</button></div>', 'sm-velo');
   function scelta() {
-    aiuto.hidden = true;
+    aiuto.hidden = lavagna.hidden = true; allena = null; radice.classList.remove('allena'); comandi.indica();
     if (stato !== 'scelta') { stato = 'scelta'; hud.hidden = $('.sm-pausa').hidden = true; etich.innerHTML = ''; comandi.accendi(false); entrate.ferma(); temi.svuota(); carta.className = 'sm-carta'; salta.hidden = true; traccia('scelta'); fx.scie.forEach((x) => x.clear()); disponi(); }
-    try { localStorage.setItem('stt_smash', JSON.stringify(pref)); } catch { /* memoria piena o vietata: pazienza */ }
+    salva();
     const due = umani() === 2, s = squadra(), f = document.activeElement, dove = pann.contains(f) && f.dataset.s ? `[data-s="${f.dataset.s}"]${f.dataset.v ? `[data-v="${f.dataset.v}"]` : ''}` : null;
     const breve = (id) => { const [n, ...c] = SCHEDE[id].nome.split(' '); return c.length && TUTTI.find((o) => SCHEDE[o].nome.split(' ')[0] === n) !== id ? c.at(-1) : n; }; // due Lorenzo, tre Chen: dal secondo in poi il cognome
     const scorso = pann.querySelector('.sm-lista')?.scrollLeft;
     const ritratto = (id) => { const k = s.indexOf(id); return `<button type="button" class="${k >= 0 ? 'g' + k : ''}" aria-pressed="${k === posto}" data-s="chi" data-v="${id}"><img src="img/volti/${id}.jpg" alt=""><b>${breve(id)}</b>${k >= 0 ? `<i>${due && k < 2 ? 'G' + (k + 1) : k === (inRete() ? rete?.io ?? 0 : 0) ? 'TU' : inRete() ? 'RIVALE' : 'CPU'}</i>` : ''}</button>`; };
     mostra(`<header><h2>Stone Temple Smash</h2><p>Colpisci per alzare la percentuale: più è alta, più si vola lontano. Chi cade fuori perde una vita, vince l'ultimo che resta.</p><button type="button" class="sm-x" data-s="esci" aria-label="Esci">✕</button></header>
-      <div class="sm-targhe" style="--n:${s.length};--l:${(LARGO * 100 / (0.536 * lontano() * cam.aspect)).toFixed(2)}vw">${s.map(targa).join('')}</div>
+      <div class="sm-targhe" style="--n:${s.length};--l:calc(${(LARGO * 100 / (0.536 * lontano() * cam.aspect)).toFixed(2)} * var(--vw))">${s.map(targa).join('')}</div>
       <div class="sm-lista" role="group" aria-label="Scegli il lottatore: ${chiGioca(posto)}">${TUTTI.map(ritratto).join('')}</div>
-      <div class="sm-riga"><div class="sm-luoghi" role="group" aria-label="Arena">${Object.entries(ARENE).map(([id, a]) => `<button type="button" class="${pref.arena === id ? 'si' : ''}" aria-pressed="${pref.arena === id}" data-s="arena" data-v="${id}" title="${a.dove}"><span lang="zh">${a.cinese}</span>${a.nome}</button>`).join('')}</div></div>
-      <footer>${inRete() ? '' : gruppo('Quanti lottatori', 'quanti', [[2, '2'], [3, '3'], [4, '4 lottatori']])}${gruppo('Modalità', 'modo', [['cpu', 'Da solo'], ...(comandi.conTocco ? [] : [['due', 'In due']]), ['rete', 'Online']])}${inRete() || (due && s.length === 2) ? '' : gruppo('Difficoltà', 'livello', [['facile', 'Facile'], ['normale', 'Normale'], ['difficile', 'Difficile']])}<button type="button" class="sm-b" data-s="mosse">Mosse e comandi</button>${inRete() ? pannelloRete() : '<button type="button" class="sm-b sm-primario" data-s="combatti">Combatti!</button>'}</footer>`, 'sm-scelta');
+      <div class="sm-riga">${inScala() || inProva() ? percorso() : `<div class="sm-luoghi" role="group" aria-label="Arena">${Object.entries(ARENE).map(([id, a]) => `<button type="button" class="${pref.arena === id ? 'si' : ''}" aria-pressed="${pref.arena === id}" data-s="arena" data-v="${id}" title="${a.dove}"><span lang="zh">${a.cinese}</span>${a.nome}</button>`).join('')}</div>`}</div>
+      <footer>${fissi() ? '' : gruppo('Quanti lottatori', 'quanti', [[2, '2'], [3, '3'], [4, '4 lottatori']])}${gruppo('Modalità', 'modo', [['cpu', 'Da solo'], ...(comandi.conTocco ? [] : [['due', 'In due']]), ['scala', 'Scala'], ['rete', 'Online'], ['prova', 'Allenamento']])}${fissi() || (due && s.length === 2) ? '' : gruppo('Difficoltà', 'livello', [['facile', 'Facile'], ['normale', 'Normale'], ['difficile', 'Difficile']])}<button type="button" class="sm-b" data-s="mosse">Mosse e comandi</button>${inScala() && pref.scala.passo ? '<button type="button" class="sm-b" data-s="azzera">Ricomincia</button>' : ''}${inRete() ? pannelloRete() : `<button type="button" class="sm-b sm-primario" data-s="combatti">${inProva() ? 'Comincia' : 'Combatti!'}</button>`}</footer>`, 'sm-scelta');
     const cod = pann.querySelector('input'); if (cod) { cod.oninput = () => { rete ??= { fase: 'menu' }; rete.scritto = cod.value; }; cod.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); azioni.entra(); } }; }
     const lista = pann.querySelector('.sm-lista'), mio = lista.querySelector(`[data-v="${s[posto]}"]`); // la striscia resta dov'era; appena aperta mostra il lottatore scelto
     lista.scrollLeft = scorso ?? mio.offsetLeft - lista.offsetLeft - lista.clientWidth / 2 + 31;
@@ -171,12 +188,12 @@ export async function apri({ chiudi }) {
   function elencoMosse() {
     primaMosse = stato; const m = (n) => `<b>${MOSSE[n].nome}</b> <span lang="zh">${MOSSE[n].cinese}</span>`, riga = (k, v) => `<tr><th>${k}</th><td>${v}</td></tr>`, C = COMANDI, tutte = (l) => l.map(m).join('<br>');
     const speciali = [...new Set([...squadra(), ...TUTTI])].map((id) => { const s = SCHEDE[id].speciali; return `<section><h3>${SCHEDE[id].nome}</h3><table>${riga('Speciale', m(s.fermo))}${riga('Speciale + lato', m(s.lato))}${riga('Speciale + su', m(s.su))}${riga('Speciale + giù', m(s.giu))}</table></section>`; }).join('');
-    const tasti = [...(comandi.conTocco ? [['Tocco', 'Levetta a sinistra, pulsanti a destra']] : pref.modo === 'due' ? LEGENDA.due : LEGENDA.solo), ...LEGENDA.pad].map(([a, b]) => riga(a, b)).join('');
-    mostra(`<div class="sm-libro"><h2>Mosse e comandi</h2><div class="sm-colonne"><section><h3>Comandi</h3><table>${tasti}</table></section>
+    const tasti = [...(comandi.conTocco ? LEGENDA.tocco : pref.modo === 'due' ? LEGENDA.due : LEGENDA.solo), ...LEGENDA.pad].map(([a, b]) => riga(a, b)).join('');
+    mostra(`<div class="sm-libro"><h2>Mosse e comandi</h2><div class="sm-colonne">${comandi.conTocco ? `<section><h3>Pulsanti</h3><div class="sm-scelte">${gruppo('Grandezza dei pulsanti', 'pulsanti', [['normali', 'Normali'], ['grandi', 'Grandi']])}${gruppo('Mano che colpisce', 'mano', [['destra', 'Colpi a destra'], ['sinistra', 'Colpi a sinistra']])}</div></section>` : ''}<section><h3>Comandi</h3><table>${tasti}</table></section>
       <section><h3>Presa e leve</h3><p>La presa batte la guardia. Poi aspetta che il cerchio si chiuda e premi un colpo: parte la leva. Dopo una parata perfetta basta un colpo subito. Chi è preso si libera premendo un tasto nel primo istante, ma ha un tentativo solo.</p><table>${riga('A sorte', m('levaPiccola'))}${riga('+ avanti', m('levaCriniera'))}${riga('+ dietro', m('levaSchiena'))}${riga('+ su', m('levaSpalla'))}${riga('+ giù', m('levaFilo'))}</table></section>${speciali}
       <section><h3>Mosse di tutti</h3><p>Ogni tasto pesca una figura diversa: prima di rivederne una si vedono tutte.</p><table>${riga('Leggero + lato', tutte(C.leggero.avanti))}${riga('Leggero + su', tutte(C.leggero.su))}${riga('Leggero + giù', tutte(C.leggero.giu))}${riga('In corsa', tutte(['corsa', 'ginocchioCorsa', 'calcioCorsa']))}${riga('Forte', tutte(C.forte.fermo))}${riga('Forte + su', tutte(C.forte.su))}${riga('Forte + giù', tutte(C.forte.giu))}</table></section>
       <section><h3>Sequenze</h3><p>Leggero più volte di fila: ne esce una a caso. Forte a metà sequenza la chiude con un colpo pesante.</p><table>${SERIE.map((q, n) => riga(n + 1, q.map((k) => MOSSE[k].nome).join(', '))).join('')}</table></section>
-      <section><h3>In aria</h3><table>${riga('Attacco', tutte(C.aria.fermo))}${riga('+ avanti', tutte(C.aria.avanti))}${riga('+ dietro', tutte(C.aria.dietro))}${riga('+ su', tutte(C.aria.su))}${riga('+ giù', tutte(C.aria.giu))}</table></section></div><button type="button" class="sm-b sm-primario" data-s="chiudiMosse">Chiudi</button></div>`, 'sm-velo');
+      <section><h3>In aria</h3><table>${riga('Attacco', tutte(C.aria.fermo))}${riga('+ avanti', tutte(C.aria.avanti))}${riga('+ dietro', tutte(C.aria.dietro))}${riga('+ su', tutte(C.aria.su))}${riga('+ giù', tutte(C.aria.giu))}</table></section></div><div class="sm-scelte"><button type="button" class="sm-b sm-primario" data-s="chiudiMosse">Chiudi</button>${tastoSegnala()}</div></div>`, 'sm-velo');
   }
   const menuPausa = () => (duello ? mostra('<div class="sm-menu"><h2>Online</h2><p>L\'incontro non si ferma: l\'altro continua a giocare.</p><button type="button" class="sm-b sm-primario" data-s="riprendi">Torna a combattere</button><button type="button" class="sm-b" data-s="lascia">Abbandona</button></div>', 'sm-velo') : mostra('<div class="sm-menu"><h2>Pausa</h2><button type="button" class="sm-b sm-primario" data-s="riprendi">Riprendi</button><button type="button" class="sm-b" data-s="mosse">Mosse e comandi</button><button type="button" class="sm-b" data-s="rivincita">Ricomincia</button><button type="button" class="sm-b" data-s="menu">Cambia lottatori</button><button type="button" class="sm-b" data-s="esci">Esci</button></div>', 'sm-velo'));
   function pausa() {
@@ -191,14 +208,14 @@ export async function apri({ chiudi }) {
   let calando = false;
   /** Cala il sipario e, coperti, si cambia scena. */
   async function cala() {
-    if (calando) return; calando = true; suona('sipario'); await sipario(); calando = false; if (chiuso || (stato !== 'scelta' && stato !== 'fine')) return;
-    if (arenaPronta === pref.arena && squadra().every((id) => attori[id])) comincia(); else combatti();
+    if (calando) return; calando = true; suona('sipario'); await sipario(); calando = false; if (chiuso || !['scelta', 'fine', 'pausa', 'rotto'].includes(stato)) return; // 'pausa' = Ricomincia, 'rotto' = allenamento da rifare
+    if (arenaPronta === luogo() && squadra().every((id) => attori[id])) comincia(); else combatti();
   }
   /** Aspetta che lottatori e arena siano arrivati, poi via. */
   async function combatti() {
     if (stato !== 'scelta') return; const b = pann.querySelector('[data-s="combatti"]'); if (b) { b.disabled = true; b.textContent = 'Arrivano…'; }
     try { await Promise.all([cambiaArena(), ...squadra().map(prendi)]); } catch (e) { intoppo(e); return; }
-    if (!chiuso && stato === 'scelta') { if (arenaPronta === pref.arena && squadra().every((id) => attori[id])) cala(); else { if (b) b.disabled = false; combatti(); } }
+    if (!chiuso && stato === 'scelta') { if (arenaPronta === luogo() && squadra().every((id) => attori[id])) cala(); else { if (b) b.disabled = false; combatti(); } }
   }
 
   // ------------------------------------------------------------- in rete, uno contro uno (net.js porta i messaggi, rete.js fa i conti)
@@ -262,18 +279,28 @@ export async function apri({ chiudi }) {
     const chi = q.altro?.nome ?? 'l\'altro'; return nota(q.pronto ? (q.altro?.pronto ? 'Arrivano…' : `Aspetto ${chi}…`) : q.altro?.pronto ? `${chi} è pronto` : `Collegato con ${chi}`) + (q.pronto ? b('aspetta', 'Cambio idea') : b('pronto', 'Pronto!', true)) + b('lascia', 'Scollegati');
   }
 
-  const schermoPieno = () => { if (comandi.conTocco && !document.fullscreenElement) radice.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); };
+  const schermoPieno = () => { if (comandi.conTocco && !document.fullscreenElement) document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); };
   /** `v` c'è solo in rete: lottatori e seme uguali per tutti e due. */
   function comincia(v) {
     schermoPieno(); duello = null; menuAperto = false; fermoDa = 0; linea('');
     const due = umani() === 2, ids = v?.ids ?? squadra(), n = ids.length; PASSO = [0, 0, 3.1, 2.75, 2.5][n]; INTRO = PASSO * n + FERMI; entrate.ferma(); temi.svuota(); colonne.forEach((c) => c.replaceChildren()); salta.textContent = comandi.conTocco ? 'Tocca per saltare' : 'Invio per saltare'; salta.hidden = false; grido.className = 'sm-grido';
-    partita = creaPartita({ lottatori: ids, vite: 3, seme: v?.seme ?? (random() * 1e9) | 0 }); partita.umani = due ? 2 : 1; ids.forEach(preparaMosse);
+    partita = creaPartita({ lottatori: ids, vite: !v && inProva() ? 99 : 3, seme: v?.seme ?? (random() * 1e9) | 0 }); partita.umani = due ? 2 : 1; ids.forEach(preparaMosse);
     if (v) { sipario(true); suona('botto'); const n = v.n; partita.io = rete.io; duello = creaDuello({ partita, io: rete.io, manda: (m) => Net.send({ ...m, p: n }) }); }
     V = partita.lottatori.map((f, i) => Object.assign(vista(f.id, i, f.dir), { x: f.x, y: f.y, ax: f.x, ay: f.y, peso: 1, resta: 0, qx: f.x, qy: f.y }));
     acc = lento = zoom = scossa = 0; cine = null; cerchio.hidden = true; tScena = 0; stato = 'intro'; pann.hidden = true; document.activeElement?.blur(); comandi.accendi(false, due ? 2 : 1); traccia({ tempio: 'smash', lancenigo: 'rivale', chenjiagou: 'allenatore', parco: 'capopalestra' }[arenaPronta] ?? 'smash'); fx.scie.forEach((s) => s.clear());
     hud.innerHTML = partita.lottatori.map((f, i) => `<div class="sm-g g${i}"><img src="img/volti/${f.id}.jpg" alt=""><div><b>${SCHEDE[f.id].nome}</b><strong>0<sup>%</sup></strong><span class="sm-vite" aria-label="Vite"></span></div><em></em></div>`).join('');
     hud.dataset.n = n; etich.innerHTML = ids.map((_, i) => `<span class="g${i}">${tuo(i) ? (due ? 'G' + (i + 1) : 'TU') : v ? rete.altro.nome : 'CPU'}</span>`).join('');
     partita.lottatori.forEach((_, i) => { V[i].hud = hud.children[i]; V[i].eti = etich.children[i]; scriviHud(i, true); }); hud.hidden = true; $('.sm-pausa').hidden = false; etich.hidden = true; aiuto.innerHTML = tasti(due); aiuto.hidden = true;
+    allena = !v && inProva() ? creaAllenamento() : null; salito = ''; radice.classList.toggle('allena', !!allena); lavagna.hidden = true; comandi.indica(); if (allena) { pref.allenato = true; salva(); saltaEntrate(); }
+  }
+  /** La lezione in corso sulla lavagna, e il pulsante giusto che pulsa. */
+  function lezione() {
+    const l = allena.ora = daFare(allena, partita); lavagna.hidden = false; comandi.indica(l?.guida);
+    lavagna.innerHTML = l ? `<small>Prova ${allena.n + 1} di ${LEZIONI.length}</small><b>${comandi.conTocco ? l.tocco : l.tasti}</b>${l.volte > 1 ? `<span aria-label="${allena.fatte} su ${l.volte}">${'<i class="si"></i>'.repeat(allena.fatte)}${'<i></i>'.repeat(l.volte - allena.fatte)}</span>` : ''}` : '<b>Ora sai tutto quello che serve.</b>';
+  }
+  function diploma() {
+    stato = 'rotto'; comandi.accendi(false); comandi.indica(); lavagna.hidden = hud.hidden = etich.hidden = $('.sm-pausa').hidden = aiuto.hidden = true; suona('combatti');
+    mostra('<div class="sm-menu"><h2>Sei pronto</h2><p>Nella Scala dei Maestri ti aspettano otto avversari, uno più forte dell\'altro.</p><button type="button" class="sm-b sm-primario" data-s="vai" data-v="scala">Vai alla Scala</button><button type="button" class="sm-b" data-s="vai" data-v="cpu">Scegli i lottatori</button><button type="button" class="sm-b" data-s="rivincita">Ripeti l\'allenamento</button></div>', 'sm-velo');
   }
   const tuo = (i) => (partita.io === undefined ? i < partita.umani : i === partita.io);
   function scriviHud(i, tutto) {
@@ -345,15 +372,16 @@ export async function apri({ chiudi }) {
         fx.lampi.burst(p, T, 5); fx.schegge.burst(p, T, 50, 1.8); if (e.vite > 0) urla('Fuori!', 'g' + e.i); if (comandi.conTocco) window.Sound?.buzz(80); break;
       }
       case 'rientro': suona('magic', 0.6); v.ax = v.x = f.x; v.ay = v.y = f.y; break;
-      case 'fine': stato = 'fine'; zoom = 0; menuAperto = false; pann.hidden = true; linea(''); tScena = 0; lento = 1.4; comandi.accendi(false); etich.hidden = $('.sm-pausa').hidden = true; urla('Fine!'); suona('combatti'); break;
+      case 'fine': if (inScala() && !duello && tuo(e.i)) { salito = pref.scala.passo + 1 < GRADINI ? 'su' : 'cima'; pref.scala = sali(pref.scala, random); salva(); } stato = 'fine'; zoom = 0; menuAperto = false; pann.hidden = true; linea(''); tScena = 0; lento = 1.4; comandi.accendi(false); etich.hidden = $('.sm-pausa').hidden = true; urla('Fine!'); suona('combatti'); break;
     }
   }
 
   const L_vivi = () => partita.lottatori.filter((f) => f.vite > 0).length;
   function unPasso() {
     const L = partita.lottatori; L.forEach((f, i) => { V[i].ax = f.x; V[i].ay = f.y; V[i].primaStato = f.stato; });
-    const gioca = stato === 'gara', c = L.map((f, i) => (!gioca || (duello && i) ? {} : i < partita.umani ? comandi.leggi(i) : comandiIA(partita, i, pref.livello)));
-    for (const e of duello && gioca ? duello.avanza(menuAperto ? {} : c[0]) : passo(partita, c)) evento(e);
+    const gioca = stato === 'gara', c = L.map((f, i) => (!gioca || (duello && i) ? {} : i < partita.umani ? comandi.leggi(i) : allena ? comandiMaestro(allena, partita) : comandiIA(partita, i, livello())));
+    const successi = duello && gioca ? duello.avanza(menuAperto ? {} : c[0]) : passo(partita, c); for (const e of successi) evento(e);
+    if (allena && gioca) { const s = segui(allena, partita, successi); if (s === 'fine') diploma(); else if (s) { lezione(); suona(s === 'avanti' ? 'buff' : 'tap'); if (s === 'avanti') urla('Bravo!', 'piccolo oro'); } else if (allena.ora !== daFare(allena, partita)) lezione(); }
     L.forEach((f, i) => { if (V[i].primaStato === 'steso' && f.stato === 'atterraggio') f.primaSteso = true; else if (f.stato !== 'atterraggio') f.primaSteso = false; if (hypot(f.x - V[i].ax, f.y - V[i].ay) > 1.6) { V[i].ax = f.x; V[i].ay = f.y; } });
   }
 
@@ -497,8 +525,8 @@ export async function apri({ chiudi }) {
         if (passa(PASSO * i + ENTRATE[id].colpo)) { carta.className = 'sm-carta'; void carta.offsetWidth; carta.style.setProperty('--c', '#' + ENTRATE[id].colore.toString(16).padStart(6, '0')); carta.innerHTML = `<span class="sm-tratto"></span><b>${lettere(SCHEDE[id].nome)}</b><small>${TITOLI[id]}</small>`; carta.className = `sm-carta su g${i}`; }
       }
       if (passa(PASSO * partita.lottatori.length)) { entrate.ferma(); temi.svuota(); carta.className = 'sm-carta'; salta.hidden = true; for (const v of V) v.anim.passo(finto(1), 1); }
-      if (passa(INTRO - FERMI + 0.1)) { hud.hidden = etich.hidden = false; aiuto.hidden = comandi.conTocco; }
-      if (tScena >= INTRO) { stato = 'gara'; hud.hidden = etich.hidden = false; comandi.accendi(!menuAperto); urla('Combatti!'); suona('combatti'); if (document.hidden && !duello) pausa(); }
+      if (passa(INTRO - FERMI + 0.1)) { hud.hidden = etich.hidden = false; aiuto.hidden = comandi.conTocco || !!allena; }
+      if (tScena >= INTRO) { stato = 'gara'; hud.hidden = etich.hidden = false; comandi.accendi(!menuAperto); if (allena) lezione(); else { urla('Combatti!'); suona('combatti'); } if (document.hidden && !duello) pausa(); }
     } else if (stato === 'fine') { duello?.batti(); const p = tScena; tScena += d0; if (p < 1.5 && tScena >= 1.5) { hud.hidden = true; const mio = tuo(partita.vincitore); traccia(mio ? 'vittoria' : 'tempio'); if (!mio) suona('lose'); } if (p < 3.1 && tScena >= 3.1) finale(); }
     let a = 1;
     if (duello && stato === 'gara') { passiRete(d0); a = acc / TICK; partita.lottatori.forEach((_, i) => scriviHud(i)); if (partita.t > 20 * 60) aiuto.hidden = true; } else if (partita && (stato === 'gara' || stato === 'fine')) { const /* senza più giocatori in campo si va svelti */ guarda = stato === 'gara' && partita.lottatori.slice(0, partita.umani).every((f) => f.vite <= 0); acc = min(acc + dg * (guarda ? 2.5 : 1), 0.1); while (acc >= TICK) { acc -= TICK; unPasso(); } a = acc / TICK; partita.lottatori.forEach((_, i) => scriviHud(i)); if (partita.t > 20 * 60 || partita.finita) aiuto.hidden = true; }
@@ -512,11 +540,11 @@ export async function apri({ chiudi }) {
   function finale() {
     const L = partita.lottatori, f = L[partita.vincitore], io = partita.umani === 2 ? '' : tuo(partita.vincitore) ? 'Hai vinto' : 'Hai perso', m = Math.floor(partita.t / 3600), s = Math.floor(partita.t / 60) % 60;
     const punti = L.length === 2 ? `${f.kos} a ${L[1 - f.i].kos}` : 'Fuori dal campo: ' + [...L].sort((a, b) => b.kos - a.kos).map((q) => `${q.nome.split(' ')[0]} ${q.kos}`).join(', ');
-    mostra(`<div class="sm-esito g${partita.vincitore}"><small>${io || 'Vince'}</small><h2>${SCHEDE[f.id].nome}</h2><p>${f.vite} ${f.vite === 1 ? 'vita rimasta' : 'vite rimaste'} · ${punti} · ${m}:${String(s).padStart(2, '0')}</p>${partita.io === undefined ? '' : `<p>${!rete ? 'L\'altro giocatore ha lasciato la partita.' : rete.pronto ? `Aspetto ${rete.altro?.nome}…` : rete.altro?.pronto ? `${rete.altro.nome} vuole la rivincita` : ''}</p>`}<div>${partita.io !== undefined && (!rete || rete.pronto) ? '' : '<button type="button" class="sm-b sm-primario" data-s="rivincita">Rivincita</button>'}<button type="button" class="sm-b" data-s="menu">Cambia lottatori</button><button type="button" class="sm-b" data-s="esci">Esci</button></div></div>`, 'sm-finale');
+    mostra(`<div class="sm-esito g${partita.vincitore}"><small>${io || 'Vince'}</small><h2>${SCHEDE[f.id].nome}</h2><p>${f.vite} ${f.vite === 1 ? 'vita rimasta' : 'vite rimaste'} · ${punti} · ${m}:${String(s).padStart(2, '0')}</p>${partita.io === undefined ? '' : `<p>${!rete ? 'L\'altro giocatore ha lasciato la partita.' : rete.pronto ? `Aspetto ${rete.altro?.nome}…` : rete.altro?.pronto ? `${rete.altro.nome} vuole la rivincita` : ''}</p>`}${salito ? `<p>${salito === 'cima' ? `Hai battuto tutti e otto: la Scala è tua. Scale vinte: ${pref.scala.titoli}` : `Prossimo avversario: ${SCHEDE[squadra()[1]].nome}`}</p>` : ''}<div>${salito ? `<button type="button" class="sm-b sm-primario" data-s="prossimo">${salito === 'cima' ? 'Nuova Scala' : 'Avanti'}</button>` : partita.io !== undefined && (!rete || rete.pronto) ? '' : `<button type="button" class="sm-b sm-primario" data-s="rivincita">${inScala() ? 'Riprova' : 'Rivincita'}</button>`}<button type="button" class="sm-b" data-s="menu">Cambia lottatori</button><button type="button" class="sm-b" data-s="esci">Esci</button></div></div>`, 'sm-finale');
   }
   function giro(ora) {
     raf = requestAnimationFrame(giro); if (!pipeline.tocca(ora)) return; const dt = (ora - ultimo) / 1000; ultimo = ora;
-    if (dt <= 0) return; adatta(); if (leggera && innerHeight > innerWidth) { if (stato === 'gara' && !duello) pausa(); return; } // telefono in verticale: si aspetta che venga girato
+    if (dt <= 0) return; adatta();
     fotogramma(min(dt, 0.1)); pipeline.governor.sample(dt, stato === 'scelta');
   }
 
@@ -525,6 +553,6 @@ export async function apri({ chiudi }) {
   // prima di mostrare la scena si compilano i materiali: niente scatti al primo colpo
   try { disponi(); regia(1); anima(0.016, 1); barra(0.85); squadra().forEach(preparaMosse); provaScritte(); await pipeline.compila(); } catch (e) { console.warn('smash: compilazione', e); }
   if (chiuso) return null;
-  stato = 'pronto'; fotogramma(0.016); barra(1); scelta(); occhio.copy(vai); mira.copy(vMira); window.Sound?.unlock(); pipeline.governor.settle(150); ultimo = performance.now(); raf = requestAnimationFrame(giro);
+  stato = 'pronto'; fotogramma(0.016); barra(1); scelta(); if (!pref.allenato) invito(); occhio.copy(vai); mira.copy(vMira); window.Sound?.unlock(); pipeline.governor.settle(150); ultimo = performance.now(); raf = requestAnimationFrame(giro);
   return aperto;
 }

@@ -1,12 +1,12 @@
 <!DOCTYPE html><meta charset="utf-8"><title>Prova partita</title><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik+Dirt&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
 <style>:root{--paper:#eadbc0;--temple:#e8631c;--display:'Rubik Dirt',serif;--label:'Barlow Condensed',sans-serif;--body:Barlow,sans-serif}body{margin:0;background:#000}</style>
-<script src="../audio.js"></script>
+<script src="../segnala.js"></script><script src="../audio.js"></script>
 <script type="module">
 // Pagina di lavoro: apre subito la modalità, senza passare dal menu. Le foto delle carte si cercano dalla radice.
 document.head.insertAdjacentHTML('afterbegin', '<base href="../">');
 // ?telefono finge un telefono (dita e schermo fitto): stessi modelli, livelli grafici e comandi
-if (new URLSearchParams(location.search).has('telefono')) { const vera = matchMedia.bind(window); window.matchMedia = (q) => (q.includes('pointer: coarse') ? { matches: true, addEventListener() {} } : vera(q)); Object.defineProperty(window, 'devicePixelRatio', { value: 3 }); }
+if (new URLSearchParams(location.search).has('telefono')) { const vera = matchMedia.bind(window); window.matchMedia = (q) => vera(q.replace('pointer: coarse', 'min-width: 0px')); Object.defineProperty(window, 'devicePixelRatio', { value: 3 }); }
 const chi = new URLSearchParams(location.search).get('chi'); if (chi) localStorage.setItem('stt_smash', JSON.stringify({ squadra: chi.split(','), quanti: chi.split(',').length })); // ?chi=samuele,chen
 const m = await import('/smash/gioco.js'); await m.apri({ chiudi: () => { document.title = 'chiuso'; } }); window.P = m.prova; document.title = 'pronto';
 </script>

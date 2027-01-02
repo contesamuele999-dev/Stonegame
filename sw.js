@@ -1,9 +1,10 @@
 /* Service worker: salva il gioco sul telefono per aprirlo anche senza internet. */
-const CACHE = 'stonetao-v59';
+const CACHE = 'stonetao-v60';
 const FILES = [
   "./",
   "index.html",
   "versione.json",
+  "segnala.js",
   "engine.js",
   "ui.js",
   "arena3d.js",
